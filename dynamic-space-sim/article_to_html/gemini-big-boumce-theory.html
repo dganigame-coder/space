@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Big Bounce — Loop Quantum Gravity 4K Cosmological Simulation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #020308;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #f1f5f9;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom minimalist range sliders */
+    input[type="range"].cosmo-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      background: rgba(148, 163, 184, 0.22);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].cosmo-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      border: 2px solid #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="range"].cosmo-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+      background: #ffffff;
+    }
+    input[type="range"].cosmo-slider::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      border: 2px solid #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+      cursor: pointer;
+    }
+    /* Timeline Scrubber gradient track */
+    input[type="range"].timeline-slider {
+      background: linear-gradient(90deg, #3b82f6 0%, #38bdf8 38%, #ffffff 50%, #fbbf24 64%, #ef4444 100%);
+      height: 6px;
+    }
+    input[type="range"].timeline-slider::-webkit-slider-thumb {
+      width: 17px;
+      height: 17px;
+      border: 2px solid #ffffff;
+      background: #0f172a;
+      box-shadow: 0 0 14px rgba(255, 255, 255, 0.9);
+    }
+    .glass-panel {
+      background: rgba(7, 11, 22, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .hud-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+    }
+    .hud-visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <!-- WebGL Viewport Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Top Header & Telemetry Bar -->
+  <header class="fixed top-3 left-3 right-3 sm:top-5 sm:left-5 sm:right-5 z-20 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3 pointer-events-none">
+    <!-- Title & Epoch Description Card -->
+    <div class="glass-panel rounded-2xl p-3.5 sm:p-4 max-w-xl pointer-events-auto transition-all duration-300">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span id="phase-pulse" class="inline-block w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_12px_#38bdf8]"></span>
+          <h1 class="text-sm sm:text-base font-semibold tracking-wide text-white uppercase">
+            Loop Quantum Cosmology <span class="text-slate-400 font-normal">//</span> <span class="text-sky-300">Big Bounce</span>
+          </h1>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-4k" title="Toggle Ultra 4K Native DPI Rendering" class="px-2.5 py-1 rounded-lg text-[11px] font-mono-tech font-medium border border-slate-700/80 bg-slate-900/80 text-slate-300 hover:border-sky-400/60 hover:text-white transition">
+            DPR: AUTO
+          </button>
+          <button id="btn-toggle-hud" title="Hide / Show Interface" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border border-slate-700/80 bg-slate-900/80 text-slate-300 hover:border-slate-500 hover:text-white transition">
+            HUD
+          </button>
+        </div>
+      </div>
+      <p id="epoch-description" class="mt-2 text-xs sm:text-[13px] leading-relaxed text-slate-300">
+        Phase I — Gravitational Collapse (Big Crunch): Dark matter filaments and galactic superclusters accelerate inward. Relativistic Doppler blueshift intensifies toward ultraviolet frequencies.
+      </p>
+    </div>
+
+    <!-- Real-Time Cosmological Telemetry HUD -->
+    <div id="telemetry-panel" class="glass-panel rounded-2xl p-3.5 sm:p-4 pointer-events-auto transition-all duration-300 hud-visible">
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        <!-- Scale Factor a(t) -->
+        <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl px-3 py-2">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Scale Factor a(t)</div>
+          <div id="tel-scale" class="mt-0.5 text-sm sm:text-base font-mono-tech font-semibold text-white">1.0000</div>
+          <div id="tel-velocity" class="text-[10px] font-mono-tech text-sky-400">da/dt = -0.420 c</div>
+        </div>
+
+        <!-- Mean Cosmic Temperature -->
+        <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl px-3 py-2">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Cosmic Temp T</div>
+          <div id="tel-temp" class="mt-0.5 text-sm sm:text-base font-mono-tech font-semibold text-amber-200">2.73 × 10⁰ K</div>
+          <div id="tel-density" class="text-[10px] font-mono-tech text-slate-400">ρ / ρ_Pl = 1.2e-122</div>
+        </div>
+
+        <!-- Dominant Physical Force -->
+        <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl px-3 py-2 col-span-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Dominant Force & Spectral Shift</span>
+            <span id="tel-doppler" class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">BLUESHIFT (z &lt; 0)</span>
+          </div>
+          <div class="mt-1 flex items-center gap-2">
+            <span id="tel-force-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-mono-tech font-semibold bg-blue-500/20 text-blue-300 border border-blue-400/40">
+              GRAVITY (Attractor)
+            </span>
+            <span id="tel-time" class="ml-auto text-xs font-mono-tech text-slate-300">t = -0.65 t_P</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Bottom Interactive Controls & Timeline HUD -->
+  <footer id="controls-panel" class="fixed bottom-3 left-3 right-3 sm:bottom-5 sm:left-5 sm:right-5 z-20 flex justify-center pointer-events-none transition-all duration-300 hud-visible">
+    <div class="glass-panel rounded-2xl p-3.5 sm:p-4 w-full max-w-5xl pointer-events-auto">
+      <!-- Timeline Scrubber Row -->
+      <div class="flex flex-col gap-1.5 mb-3.5">
+        <div class="flex items-center justify-between text-[11px] font-mono-tech text-slate-400">
+          <span class="text-blue-400">◀ BIG CRUNCH (-1.0)</span>
+          <span class="text-white font-semibold tracking-wider">QUANTUM BOUNCE (t = 0.00)</span>
+          <span class="text-rose-400">DARK ENERGY EXPANSION (+1.0) ▶</span>
+        </div>
+        <input id="timeline-scrubber" type="range" min="-1" max="1" step="0.0005" value="-0.72" class="cosmo-slider timeline-slider" aria-label="Cosmic Timeline Scrubber" />
+      </div>
+
+      <!-- Controls Grid: Playback, Phase Jumps, and Physics Sliders -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-center">
+        <!-- Transport & Phase Jump Buttons -->
+        <div class="md:col-span-5 flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <button id="btn-play-pause" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-[0_0_20px_rgba(56,189,248,0.4)] transition flex items-center gap-1.5 cursor-pointer">
+            <span id="play-icon">❚❚</span>
+            <span id="play-label">Pause</span>
+          </button>
+          <button id="btn-reset" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+            Reset
+          </button>
+          <div class="h-5 w-[1px] bg-slate-700/70 mx-0.5 hidden sm:block"></div>
+          <button data-jump="-0.75" class="phase-btn px-2.5 py-2 rounded-xl text-[11px] font-medium bg-blue-950/70 hover:bg-blue-900/80 text-blue-200 border border-blue-700/50 transition cursor-pointer">
+            1. Crunch
+          </button>
+          <button data-jump="-0.04" class="phase-btn px-2.5 py-2 rounded-xl text-[11px] font-medium bg-slate-100/15 hover:bg-slate-100/25 text-white border border-white/30 transition cursor-pointer">
+            2. Bounce
+          </button>
+          <button data-jump="0.22" class="phase-btn px-2.5 py-2 rounded-xl text-[11px] font-medium bg-rose-950/70 hover:bg-rose-900/80 text-rose-200 border border-rose-700/50 transition cursor-pointer">
+            3. Rebound
+          </button>
+        </div>
+
+        <!-- Physics Parameter Sliders -->
+        <div class="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+          <!-- Quantum Repulsion Strength Slider -->
+          <div class="bg-slate-950/55 border border-slate-800/80 rounded-xl px-3 py-2">
+            <div class="flex items-center justify-between text-[11px] mb-1.5">
+              <span class="text-slate-300 font-medium">Quantum Repulsion (LQG)</span>
+              <span id="val-repulsion" class="font-mono-tech text-cyan-300">a_min = 0.14</span>
+            </div>
+            <input id="slider-repulsion" type="range" min="0.06" max="0.34" step="0.005" value="0.14" class="cosmo-slider" />
+          </div>
+
+          <!-- Dark Energy / Expansion Rate Slider -->
+          <div class="bg-slate-950/55 border border-slate-800/80 rounded-xl px-3 py-2">
+            <div class="flex items-center justify-between text-[11px] mb-1.5">
+              <span class="text-slate-300 font-medium">Dark Energy Rate (Λ)</span>
+              <span id="val-dark-energy" class="font-mono-tech text-amber-300">Λ = 1.35×</span>
+            </div>
+            <input id="slider-dark-energy" type="range" min="0.5" max="2.6" step="0.05" value="1.35" class="cosmo-slider" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Error Fallback Overlay (Never uses alert()) -->
+  <div id="webgl-error" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-6 text-center">
+    <div class="glass-panel max-w-md rounded-2xl p-6">
+      <h2 class="text-lg font-semibold text-rose-400">WebGL Context Unavailable</h2>
+      <p id="webgl-error-msg" class="mt-2 text-sm text-slate-300">
+        Your browser or device could not initialize hardware-accelerated WebGL2 rendering.
+      </p>
+    </div>
+  </div>
+
+  <!-- Import Map for Three.js & Post-Processing Addons -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+    // =========================================================================
+    // 1. COSMOLOGICAL PHYSICS MODEL (Loop Quantum Cosmology Effective Dynamics)
+    // =========================================================================
+    const simState = {
+      cosmicTime: -0.72,       // Normalized cycle time t in [-1.0, 1.0], bounce at t = 0.0
+      playing: true,
+      playbackSpeed: 0.135,    // Cycle progression speed
+      aMin: 0.14,              // Minimum scale factor controlled by LQG Quantum Repulsion
+      darkEnergyRate: 1.35,    // Post-bounce accelerated expansion multiplier (Lambda)
+      ultra4K: false,          // Toggle native high-DPI 4K rendering
+      hudVisible: true,
+      autoOrbit: true
+    };
+
+    /**
+     * Evaluates Loop Quantum Cosmology scale factor a(t), expansion rate da/dt,
+     * bounce proximity impulse, cosmic temperature, and dominant force regime.
+     */
+    function evaluateCosmology(t, aMin, lambdaRate) {
+      // Smooth asymmetric bounce trajectory:
+      // Pre-bounce (t < 0): gravitational infall decelerated abruptly at Planck scale by LQG repulsion.
+      // Post-bounce (t > 0): rapid inflationary rebound transitioning into exponential Dark Energy expansion.
+      const bounceWidth = 0.085 + aMin * 0.25;
+      const tau = t / bounceWidth;
+
+      // Hyperbolic/quadratic smooth floor ensuring a(0) == aMin and da/dt(0) == 0
+      const coreTerm = Math.sqrt(1.0 + tau * tau);
+
+      let a = aMin;
+      if (t < 0) {
+        // Gravitational collapse from large cosmic web scale down to aMin
+        const collapseSpan = (1.65 - aMin);
+        const normT = Math.abs(t);
+        // Smooth transition near t = 0
+        const blend = (coreTerm - 1.0) / (Math.sqrt(1.0 + Math.pow(1.0 / bounceWidth, 2)) - 1.0);
+        a = aMin + collapseSpan * Math.pow(blend, 0.86);
+      } else {
+        // Post-bounce inflationary surge + Dark Energy exponential acceleration
+        const blend = (coreTerm - 1.0) / (Math.sqrt(1.0 + Math.pow(1.0 / bounceWidth, 2)) - 1.0);
+        const expBoost = Math.exp(lambdaRate * 0.62 * t) - 1.0;
+        a = aMin + (1.45 - aMin) * Math.pow(blend, 0.82) + 0.52 * expBoost;
+      }
+
+      // Numerical derivative da/dt for accurate radial Doppler velocity
+      const eps = 0.001;
+      const tPlus = Math.min(1.0, t + eps);
+      const tMinus = Math.max(-1.0, t - eps);
+      const aPlus = computeRawScaleFactor(tPlus, aMin, lambdaRate);
+      const aMinus = computeRawScaleFactor(tMinus, aMin, lambdaRate);
+      const dadt = (aPlus - aMinus) / (tPlus - tMinus);
+
+      // Bounce intensity peaks sharply near t = 0 (Quantum Repulsion Barrier)
+      const bounceIntensity = Math.exp(-(t * t) / (2.0 * Math.pow(0.055 + aMin * 0.08, 2)));
+
+      // Planck density ratio: rho / rho_Pl = (aMin / a)^4 (radiation/quantum dominated near bounce)
+      const densityRatio = Math.min(1.0, Math.pow(aMin / Math.max(a, aMin), 3.6));
+
+      // Temperature scales inversely with scale factor a(t), reaching ~1.4e32 K (Planck Temp) at bounce
+      const tempKelvin = 2.725 * Math.pow(1.45 / Math.max(a, 0.04), 1.35) * (1.0 + bounceIntensity * 1e29);
+
+      return {
+        t,
+        a,
+        dadt,
+        bounceIntensity,
+        densityRatio,
+        tempKelvin
+      };
+    }
+
+    function computeRawScaleFactor(t, aMin, lambdaRate) {
+      const bounceWidth = 0.085 + aMin * 0.25;
+      const tau = t / bounceWidth;
+      const coreTerm = Math.sqrt(1.0 + tau * tau);
+      const denom = Math.sqrt(1.0 + Math.pow(1.0 / bounceWidth, 2)) - 1.0;
+      const blend = (coreTerm - 1.0) / denom;
+      if (t < 0) {
+        return aMin + (1.65 - aMin) * Math.pow(blend, 0.86);
+      } else {
+        const expBoost = Math.exp(lambdaRate * 0.62 * t) - 1.0;
+        return aMin + (1.45 - aMin) * Math.pow(blend, 0.82) + 0.52 * expBoost;
+      }
+    }
+
+    // =========================================================================
+    // 2. WEBGL RENDERER, SCENE, CAMERA & CONTROLS INITIALIZATION
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    let renderer, scene, camera, controls, composer, bloomPass, chromaticPass;
+
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: false, // Handled cleanly via HDR Composer + high DPR
+        powerPreference: 'high-performance',
+        stencil: false,
+        depth: true
+      });
+    } catch (err) {
+      document.getElementById('webgl-error').classList.remove('hidden');
+      document.getElementById('webgl-error-msg').textContent = err.message;
+      throw err;
+    }
+
+    function updatePixelRatio() {
+      const targetDPR = simState.ultra4K
+        ? Math.min(window.devicePixelRatio || 1, 2.5)
+        : Math.min(window.devicePixelRatio || 1, 1.5);
+      renderer.setPixelRatio(targetDPR);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (composer) {
+        composer.setPixelRatio(targetDPR);
+        composer.setSize(window.innerWidth, window.innerHeight);
+      }
+      if (bloomPass) {
+        bloomPass.resolution.set(window.innerWidth * targetDPR, window.innerHeight * targetDPR);
+      }
+    }
+
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x010206);
+    scene.fog = new THREE.FogExp2(0x02030a, 0.0085);
+
+    camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 450);
+    camera.position.set(0, 16, 46);
+
+    controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.rotateSpeed = 0.65;
+    controls.zoomSpeed = 0.85;
+    controls.minDistance = 6.5;
+    controls.maxDistance = 135;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.35;
+
+    // Pause auto-orbit when user manually interacts
+    controls.addEventListener('start', () => {
+      simState.autoOrbit = false;
+      controls.autoRotate = false;
+    });
+
+    // =========================================================================
+    // 3. PROCEDURAL 3D COSMIC WEB GENERATOR (120,000 GPU PARTICLES)
+    // =========================================================================
+    // Generates realistic Voronoi-like cosmic filaments, supercluster nodes,
+    // halo dust, and primordial core plasma particles.
+    const PARTICLE_COUNT = 120000;
+
+    function createCosmicWebSystem() {
+      const geometry = new THREE.BufferGeometry();
+      const positions = new Float32Array(PARTICLE_COUNT * 3);
+      const colors = new Float32Array(PARTICLE_COUNT * 3);
+      const attributes = new Float32Array(PARTICLE_COUNT * 4); // [size, particleType, phaseSeed, radialWeight]
+
+      // Generate 42 supercluster attractor nodes in 3D spherical volume
+      const nodeCount = 42;
+      const nodes = [];
+      for (let i = 0; i < nodeCount; i++) {
+        // Golden spiral distribution with radial stratification
+        const u = Math.random();
+        const v = Math.random();
+        const theta = 2.0 * Math.PI * u;
+        const phi = Math.acos(2.0 * v - 1.0);
+        const r = 6.0 + Math.pow(Math.random(), 0.68) * 32.0;
+        nodes.push(new THREE.Vector3(
+          r * Math.sin(phi) * Math.cos(theta),
+          r * Math.sin(phi) * Math.sin(theta),
+          r * Math.cos(phi)
+        ));
+      }
+
+      // Build Delaunay-like nearest-neighbor filament edges between nodes
+      const edges = [];
+      for (let i = 0; i < nodeCount; i++) {
+        const dists = [];
+        for (let j = 0; j < nodeCount; j++) {
+          if (i === j) continue;
+          dists.push({ idx: j, d: nodes[i].distanceTo(nodes[j]) });
+        }
+        dists.sort((a, b) => a.d - b.d);
+        // Connect each cluster node to its 3 closest neighbors
+        for (let k = 0; k < 3; k++) {
+          if (i < dists[k].idx) {
+            edges.push([nodes[i], nodes[dists[k].idx]]);
+          }
+        }
+      }
+
+      const p = new THREE.Vector3();
+      const c = new THREE.Color();
+
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const rand = Math.random();
+        let pType = 0.0; // 0 = filament galaxy, 1 = cluster core, 2 = void/plasma dust
+        let size = 1.0;
+
+        if (rand < 0.64) {
+          // 64%: Cosmic Web Filaments connecting supercluster nodes
+          pType = 0.0;
+          const edge = edges[Math.floor(Math.random() * edges.length)];
+          const tEdge = Math.random();
+          p.lerpVectors(edge[0], edge[1], tEdge);
+
+          // Organic curved filament perturbation + gaussian thickness
+          const midArch = Math.sin(tEdge * Math.PI);
+          const spread = 0.45 + midArch * 1.15;
+          p.x += (Math.random() + Math.random() - 1.0) * spread * 1.6;
+          p.y += (Math.random() + Math.random() - 1.0) * spread * 1.6;
+          p.z += (Math.random() + Math.random() - 1.0) * spread * 1.6;
+
+          size = 0.75 + Math.pow(Math.random(), 2.5) * 2.1;
+          c.setHSL(0.08 + Math.random() * 0.08, 0.35, 0.65 + Math.random() * 0.3);
+        } else if (rand < 0.84) {
+          // 20%: Dense Supercluster Nodes (bright galactic cores)
+          pType = 1.0;
+          const node = nodes[Math.floor(Math.random() * nodeCount)];
+          const rCluster = Math.pow(Math.random(), 2.2) * 2.2;
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          p.set(
+            node.x + rCluster * Math.sin(phi) * Math.cos(theta),
+            node.y + rCluster * Math.sin(phi) * Math.sin(theta),
+            node.z + rCluster * Math.cos(phi)
+          );
+          size = 1.35 + Math.pow(Math.random(), 2.0) * 2.8;
+          c.setHSL(0.11, 0.45, 0.82 + Math.random() * 0.18);
+        } else {
+          // 16%: Primordial Core Plasma & Intergalactic Void Dust
+          pType = 2.0;
+          const r = Math.pow(Math.random(), 0.85) * 40.0;
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          p.set(
+            r * Math.sin(phi) * Math.cos(theta),
+            r * Math.sin(phi) * Math.sin(theta),
+            r * Math.cos(phi)
+          );
+          size = 0.55 + Math.random() * 1.35;
+          c.setHSL(0.56 + Math.random() * 0.1, 0.5, 0.6);
+        }
+
+        positions[i * 3] = p.x;
+        positions[i * 3 + 1] = p.y;
+        positions[i * 3 + 2] = p.z;
+
+        colors[i * 3] = c.r;
+        colors[i * 3 + 1] = c.g;
+        colors[i * 3 + 2] = c.b;
+
+        const distRatio = Math.min(1.0, p.length() / 42.0);
+        attributes[i * 4] = size;
+        attributes[i * 4 + 1] = pType;
+        attributes[i * 4 + 2] = Math.random() * Math.PI * 2.0;
+        attributes[i * 4 + 3] = distRatio;
+      }
+
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+      geometry.setAttribute('aMeta', new THREE.BufferAttribute(attributes, 4));
+
+      const material = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uScaleFactor: { value: 1.0 },
+          uVelocity: { value: -0.4 },
+          uBounceIntensity: { value: 0.0 },
+          uDarkEnergy: { value: 1.35 },
+          uPixelRatio: { value: renderer.getPixelRatio() }
+        },
+        vertexShader: /* glsl */ `
+          uniform float uTime;
+          uniform float uScaleFactor;
+          uniform float uVelocity;
+          uniform float uBounceIntensity;
+          uniform float uDarkEnergy;
+          uniform float uPixelRatio;
+
+          attribute vec3 aColor;
+          attribute vec4 aMeta; // x: size, y: type, z: phase, w: distRatio
+
+          varying vec3 vColor;
+          varying float vDoppler;
+          varying float vBounceGlow;
+          varying float vAlpha;
+
+          // 3D trigonometric curl-like turbulence for quantum foam jitter near bounce
+          vec3 quantumTurbulence(vec3 p, float t) {
+            return vec3(
+              sin(p.y * 1.7 + t * 5.0) + cos(p.z * 1.3 - t * 4.0),
+              sin(p.z * 1.7 + t * 4.5) + cos(p.x * 1.3 + t * 3.5),
+              sin(p.x * 1.7 - t * 5.0) + cos(p.y * 1.3 + t * 4.2)
+            ) * 0.5;
+          }
+
+          void main() {
+            float pSize = aMeta.x;
+            float pType = aMeta.y;
+            float phase = aMeta.z;
+            float radialNorm = aMeta.w;
+
+            // Comoving coordinate scaled by cosmic scale factor a(t)
+            vec3 pos = position * uScaleFactor;
+
+            // Subtle cosmic web drift + intense quantum foam oscillation near Planck bounce
+            float webSwirl = sin(uTime * 0.4 + phase) * 0.14 * uScaleFactor;
+            pos += normalize(position + vec3(0.0001)) * webSwirl;
+
+            // Quantum repulsive turbulence at critical Planck density
+            if (uBounceIntensity > 0.001) {
+              vec3 qFoam = quantumTurbulence(position * 0.35, uTime * 2.5);
+              pos += qFoam * uBounceIntensity * (0.45 + radialNorm * 0.65);
+            }
+
+            // Relativistic radial velocity v_r = H(t) * r = (da/dt) * r_comoving
+            // Negative v_r => Blueshift (Collapse); Positive v_r => Redshift (Expansion)
+            float radialVelocity = uVelocity * (0.35 + radialNorm * 1.15);
+
+            // Normalize Doppler factor into [-1.0 (deep blueshift), +1.0 (deep redshift)]
+            float doppler = clamp(radialVelocity * 0.68, -1.0, 1.0);
+            vDoppler = doppler;
+            vBounceGlow = uBounceIntensity;
+
+            // Spectral Doppler Color Shift in Shader:
+            // Blueshift palette (Collapse): Warm white -> Electric Cyan -> Deep Cobalt/Ultraviolet
+            vec3 blueShiftCol = mix(
+              vec3(0.35, 0.82, 1.0),
+              vec3(0.45, 0.25, 1.0),
+              smoothstep(0.35, 1.0, -doppler)
+            );
+
+            // Redshift palette (Accelerated Expansion): Warm Gold -> Amber -> Deep Crimson/Infrared
+            vec3 redShiftCol = mix(
+              vec3(1.0, 0.68, 0.24),
+              vec3(0.95, 0.14, 0.12),
+              smoothstep(0.25, 1.0, doppler)
+            );
+
+            // Base rest-frame galaxy color
+            vec3 restCol = aColor;
+            vec3 shiftedCol = doppler < 0.0
+              ? mix(restCol, blueShiftCol, clamp(-doppler * 1.15, 0.0, 1.0))
+              : mix(restCol, redShiftCol, clamp(doppler * 1.15, 0.0, 1.0));
+
+            // Planck-temperature white-cyan-gold core incandescence during Quantum Bounce
+            vec3 planckHot = mix(vec3(0.75, 0.94, 1.0), vec3(1.0, 0.96, 0.85), radialNorm);
+            shiftedCol = mix(shiftedCol, planckHot * 1.85, uBounceIntensity * (1.0 - radialNorm * 0.45));
+
+            vColor = shiftedCol;
+
+            vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+            float distToCam = max(-mvPosition.z, 1.5);
+
+            // Dynamic point size attenuation with bounce energy boost
+            float energyBoost = 1.0 + uBounceIntensity * 0.85 + (pType == 1.0 ? 0.35 : 0.0);
+            gl_PointSize = clamp((pSize * energyBoost * 78.0 * uPixelRatio) / distToCam, 1.0, 36.0);
+
+            // Fade particles smoothly at extreme camera proximity or outer boundary
+            float nearFade = smoothstep(1.2, 4.5, distToCam);
+            float densityAlpha = (pType == 2.0 ? 0.48 : 0.85) * (1.0 + uBounceIntensity * 0.4);
+            vAlpha = nearFade * clamp(densityAlpha, 0.15, 1.0);
+
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vColor;
+          varying float vDoppler;
+          varying float vBounceGlow;
+          varying float vAlpha;
+
+          void main() {
+            // Circular soft radial falloff with bright galactic core
+            vec2 uv = gl_PointCoord - vec2(0.5);
+            float d = length(uv) * 2.0;
+            if (d > 1.0) discard;
+
+            float core = exp(-d * d * 5.2);
+            float halo = pow(1.0 - d, 2.2) * 0.55;
+            float intensity = core + halo;
+
+            // Extra hot center for cluster nodes and high-blueshift/bounce states
+            vec3 finalColor = vColor * intensity + vec3(1.0) * core * (0.28 + vBounceGlow * 0.55);
+
+            gl_FragColor = vec4(finalColor, intensity * vAlpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      const points = new THREE.Points(geometry, material);
+      points.frustumCulled = false;
+      return points;
+    }
+
+    const cosmicWeb = createCosmicWebSystem();
+    scene.add(cosmicWeb);
+
+    // =========================================================================
+    // 4. DYNAMIC 3D SPACETIME FABRIC GRID & QUANTUM WAVE LATTICE
+    // =========================================================================
+    function createSpacetimeGrid() {
+      const divisions = 18;
+      const extent = 44;
+      const step = (extent * 2) / divisions;
+      const positions = [];
+      const coords = [];
+
+      // Construct 3D orthogonal spacetime manifold lines
+      for (let i = 0; i <= divisions; i++) {
+        const x = -extent + i * step;
+        for (let j = 0; j <= divisions; j++) {
+          const y = -extent + j * step;
+          // Only keep lines inside a spherical cosmic horizon for clean aesthetics
+          if (x * x + y * y > extent * extent * 1.05) continue;
+
+          // Z-axis filament line segments (subdivided for smooth curvature)
+          const segs = 24;
+          for (let s = 0; s < segs; s++) {
+            const z0 = -extent + (s / segs) * extent * 2;
+            const z1 = -extent + ((s + 1) / segs) * extent * 2;
+            positions.push(x, y, z0, x, y, z1);
+            coords.push(x, y, z0, x, y, z1);
+          }
+        }
+      }
+
+      // Cross-plane equatorial and meridional manifold rings/lines
+      for (let i = 0; i <= divisions; i++) {
+        const a = -extent + i * step;
+        const segs = 28;
+        for (let s = 0; s < segs; s++) {
+          const b0 = -extent + (s / segs) * extent * 2;
+          const b1 = -extent + ((s + 1) / segs) * extent * 2;
+          // XZ plane
+          positions.push(a, 0, b0, a, 0, b1);
+          coords.push(a, 0, b0, a, 0, b1);
+          // XY plane
+          positions.push(a, b0, 0, a, b1, 0);
+          coords.push(a, b0, 0, a, b1, 0);
+        }
+      }
+
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute('aOrigPos', new THREE.Float32BufferAttribute(coords, 3));
+
+      const material = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uScaleFactor: { value: 1.0 },
+          uVelocity: { value: -0.4 },
+          uBounceIntensity: { value: 0.0 }
+        },
+        vertexShader: /* glsl */ `
+          uniform float uTime;
+          uniform float uScaleFactor;
+          uniform float uVelocity;
+          uniform float uBounceIntensity;
+
+          attribute vec3 aOrigPos;
+          varying float vRadialFade;
+          varying float vWaveHighlight;
+
+          void main() {
+            vec3 p = aOrigPos * uScaleFactor;
+            float r = length(p);
+
+            // Gravitational well curvature near center + Loop Quantum Gravity discrete standing waves at bounce
+            float gravityPinch = -1.8 / (1.0 + r * 0.14);
+            float quantumRipple = sin(r * 1.45 - uTime * 9.0) * cos(p.x * 0.45 + p.y * 0.45) * uBounceIntensity * 2.2;
+
+            vec3 radialDir = normalize(p + vec3(0.0001));
+            p += radialDir * (gravityPinch * (1.0 - uBounceIntensity) + quantumRipple);
+
+            vWaveHighlight = abs(quantumRipple) * 0.65 + uBounceIntensity * 0.5;
+            vRadialFade = 1.0 - smoothstep(14.0 * uScaleFactor, 44.0 * uScaleFactor, r);
+
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uVelocity;
+          uniform float uBounceIntensity;
+          varying float vRadialFade;
+          varying float vWaveHighlight;
+
+          void main() {
+            // Grid shifts from cool indigo/cyan during collapse to blazing white-cyan at bounce, then warm amber-red
+            vec3 collapseGrid = vec3(0.16, 0.48, 0.92);
+            vec3 expandGrid = vec3(0.85, 0.32, 0.24);
+            float shiftMix = smoothstep(-0.6, 0.6, uVelocity);
+            vec3 baseCol = mix(collapseGrid, expandGrid, shiftMix);
+
+            vec3 bounceCol = vec3(0.55, 0.92, 1.0);
+            vec3 finalCol = mix(baseCol, bounceCol, clamp(uBounceIntensity + vWaveHighlight, 0.0, 1.0));
+
+            float alpha = vRadialFade * (0.085 + uBounceIntensity * 0.22 + vWaveHighlight * 0.12);
+            gl_FragColor = vec4(finalCol, alpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      const gridLines = new THREE.LineSegments(geometry, material);
+      gridLines.frustumCulled = false;
+      return gridLines;
+    }
+
+    const spacetimeGrid = createSpacetimeGrid();
+    scene.add(spacetimeGrid);
+
+    // =========================================================================
+    // 5. PLANCK-SCALE QUANTUM CORE & RELATIVISTIC REBOUND SHOCKWAVE
+    // =========================================================================
+    function createQuantumCoreAndShockwave() {
+      const group = new THREE.Group();
+
+      // A. Blazing Quantum Repulsion Core Sphere (Planck-scale discrete spacetime foam)
+      const coreGeo = new THREE.IcosahedronGeometry(2.4, 5);
+      const coreMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uBounceIntensity: { value: 0.0 },
+          uScaleFactor: { value: 1.0 }
+        },
+        vertexShader: /* glsl */ `
+          uniform float uTime;
+          uniform float uBounceIntensity;
+          varying vec3 vNormal;
+          varying vec3 vViewPosition;
+          varying float vNoise;
+
+          void main() {
+            // Discrete quantum geometry oscillation on core surface
+            float wave = sin(position.x * 3.5 + uTime * 8.0) *
+                         cos(position.y * 3.5 - uTime * 7.0) *
+                         sin(position.z * 3.5 + uTime * 6.5);
+            vNoise = wave;
+            vec3 displaced = position + normal * (wave * 0.28 * uBounceIntensity);
+
+            vec4 mvPosition = modelViewMatrix * vec4(displaced, 1.0);
+            vViewPosition = -mvPosition.xyz;
+            vNormal = normalize(normalMatrix * normal);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uBounceIntensity;
+          varying vec3 vNormal;
+          varying vec3 vViewPosition;
+          varying float vNoise;
+
+          void main() {
+            vec3 viewDir = normalize(vViewPosition);
+            float fresnel = pow(1.0 - abs(dot(viewDir, vNormal)), 2.2);
+
+            vec3 innerCore = vec3(1.0, 0.98, 0.92) * 2.6;
+            vec3 rimEnergy = vec3(0.28, 0.85, 1.0) * 2.2;
+            vec3 col = mix(innerCore, rimEnergy, fresnel) + vec3(0.4, 0.8, 1.0) * vNoise * 0.4;
+
+            float alpha = clamp(0.18 + uBounceIntensity * 0.95, 0.0, 1.0);
+            gl_FragColor = vec4(col * (0.25 + uBounceIntensity * 1.45), alpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      group.add(coreMesh);
+
+      // B. Expanding Relativistic Shockwave Shell (triggers during post-bounce rebound)
+      const shockGeo = new THREE.SphereGeometry(1.0, 64, 64);
+      const shockMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uShockProgress: { value: 0.0 },
+          uShockAlpha: { value: 0.0 }
+        },
+        vertexShader: /* glsl */ `
+          varying vec3 vNormal;
+          varying vec3 vViewPos;
+          varying vec3 vLocalPos;
+
+          void main() {
+            vLocalPos = position;
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vViewPos = -mvPos.xyz;
+            vNormal = normalize(normalMatrix * normal);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform float uShockAlpha;
+          varying vec3 vNormal;
+          varying vec3 vViewPos;
+          varying vec3 vLocalPos;
+
+          void main() {
+            if (uShockAlpha <= 0.001) discard;
+            vec3 viewDir = normalize(vViewPos);
+            float fresnel = pow(1.0 - abs(dot(viewDir, vNormal)), 3.2);
+
+            // Subtle high-frequency plasma ripples across shock front
+            float ripple = 0.85 + 0.15 * sin(vLocalPos.x * 14.0 + uTime * 10.0) * cos(vLocalPos.y * 14.0 - uTime * 9.0);
+            vec3 shockCol = mix(vec3(0.35, 0.85, 1.0), vec3(1.0, 0.88, 0.65), fresnel);
+
+            gl_FragColor = vec4(shockCol * 2.2 * ripple, fresnel * uShockAlpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending
+      });
+      const shockMesh = new THREE.Mesh(shockGeo, shockMat);
+      group.add(shockMesh);
+
+      return { group, coreMesh, coreMat, shockMesh, shockMat };
+    }
+
+    const quantumCore = createQuantumCoreAndShockwave();
+    scene.add(quantumCore.group);
+
+    // =========================================================================
+    // 6. CINEMATIC POST-PROCESSING PIPELINE (HDR Bloom + Chromatic Aberration)
+    // =========================================================================
+    const renderScene = new RenderPass(scene, camera);
+
+    // Half-float HDR render target for crisp 4K glow without banding
+    const rtWidth = window.innerWidth * renderer.getPixelRatio();
+    const rtHeight = window.innerHeight * renderer.getPixelRatio();
+    const renderTarget = new THREE.WebGLRenderTarget(rtWidth, rtHeight, {
+      type: THREE.HalfFloatType,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter
+    });
+
+    composer = new EffectComposer(renderer, renderTarget);
+    composer.addPass(renderScene);
+
+    // UnrealBloomPass for intense Planck core radiance & galactic luminescence
+    bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(rtWidth, rtHeight),
+      0.85, // strength (dynamically modulated at bounce)
+      0.62, // radius
+      0.22  // threshold
+    );
+    composer.addPass(bloomPass);
+
+    // Custom Post-Processing ShaderPass: Radial Chromatic Aberration + ACES Tone Mapping + Filmic Vignette
+    const ChromaticAberrationShader = {
+      uniforms: {
+        tDiffuse: { value: null },
+        uAberration: { value: 0.0012 },
+        uTime: { value: 0.0 }
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D tDiffuse;
+        uniform float uAberration;
+        uniform float uTime;
+        varying vec2 vUv;
+
+        // ACES Filmic Tone Mapping curve for hyper-realistic HDR contrast
+        vec3 acesFilm(vec3 x) {
+          float a = 2.51;
+          float b = 0.03;
+          float c = 2.43;
+          float d = 0.59;
+          float e = 0.14;
+          return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+        }
+
+        void main() {
+          vec2 center = vec2(0.5);
+          vec2 dir = vUv - center;
+          float dist = length(dir);
+
+          // Radial chromatic dispersion stronger toward screen edges and during quantum bounce shockwave
+          vec2 offset = dir * dist * uAberration;
+
+          float r = texture2D(tDiffuse, vUv + offset).r;
+          float g = texture2D(tDiffuse, vUv).g;
+          float b = texture2D(tDiffuse, vUv - offset).b;
+
+          vec3 color = vec3(r, g, b);
+
+          // Apply ACES Filmic tone mapping
+          color = acesFilm(color);
+
+          // Subtle cinematic optical vignette
+          float vignette = smoothstep(1.15, 0.32, dist);
+          color *= mix(0.76, 1.0, vignette);
+
+          gl_FragColor = vec4(color, 1.0);
+        }
+      `
+    };
+
+    chromaticPass = new ShaderPass(ChromaticAberrationShader);
+    composer.addPass(chromaticPass);
+
+    // =========================================================================
+    // 7. INTERACTIVE UI BINDINGS & REAL-TIME TELEMETRY UPDATER
+    // =========================================================================
+    const ui = {
+      scrubber: document.getElementById('timeline-scrubber'),
+      btnPlayPause: document.getElementById('btn-play-pause'),
+      playIcon: document.getElementById('play-icon'),
+      playLabel: document.getElementById('play-label'),
+      btnReset: document.getElementById('btn-reset'),
+      btn4K: document.getElementById('btn-4k'),
+      btnToggleHud: document.getElementById('btn-toggle-hud'),
+      telemetryPanel: document.getElementById('telemetry-panel'),
+      controlsPanel: document.getElementById('controls-panel'),
+      sliderRepulsion: document.getElementById('slider-repulsion'),
+      valRepulsion: document.getElementById('val-repulsion'),
+      sliderDarkEnergy: document.getElementById('slider-dark-energy'),
+      valDarkEnergy: document.getElementById('val-dark-energy'),
+      telScale: document.getElementById('tel-scale'),
+      telVelocity: document.getElementById('tel-velocity'),
+      telTemp: document.getElementById('tel-temp'),
+      telDensity: document.getElementById('tel-density'),
+      telForceBadge: document.getElementById('tel-force-badge'),
+      telDoppler: document.getElementById('tel-doppler'),
+      telTime: document.getElementById('tel-time'),
+      epochDescription: document.getElementById('epoch-description'),
+      phasePulse: document.getElementById('phase-pulse')
+    };
+
+    function formatScientific(num) {
+      if (num < 1000) return `${num.toFixed(2)} K`;
+      const exp = Math.floor(Math.log10(num));
+      const mantissa = num / Math.pow(10, exp);
+      return `${mantissa.toFixed(2)} × 10^${exp} K`;
+    }
+
+    function updateTelemetryHUD(state) {
+      ui.telScale.textContent = state.a.toFixed(4);
+      const velSign = state.dadt >= 0 ? '+' : '';
+      ui.telVelocity.textContent = `da/dt = ${velSign}${state.dadt.toFixed(3)} c`;
+      ui.telVelocity.className = `text-[10px] font-mono-tech ${
+        state.dadt < -0.05 ? 'text-sky-400' : state.dadt > 0.05 ? 'text-amber-400' : 'text-white'
+      }`;
+
+      ui.telTemp.textContent = formatScientific(state.tempKelvin);
+      ui.telDensity.textContent = `ρ / ρ_Pl = ${state.densityRatio.toExponential(2)}`;
+      ui.telTime.textContent = `t = ${state.t >= 0 ? '+' : ''}${state.t.toFixed(3)} t_P`;
+
+      // Update Dominant Force, Doppler Badge & Epoch Explanation
+      if (state.bounceIntensity > 0.38) {
+        // Phase 2: Quantum Bounce Threshold
+        ui.telForceBadge.textContent = 'QUANTUM REPULSION (LQG)';
+        ui.telForceBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-mono-tech font-semibold bg-cyan-400/25 text-cyan-200 border border-cyan-300/60 shadow-[0_0_15px_rgba(34,211,238,0.35)]';
+        ui.telDoppler.textContent = 'PLANCK BOUNCE (v_r → 0)';
+        ui.telDoppler.className = 'text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-white/20 text-white border border-white/40';
+        ui.phasePulse.className = 'inline-block w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_14px_#ffffff]';
+        ui.epochDescription.textContent = 'Phase II — Quantum Bounce Threshold (ρ ≈ ρ_Planck): Discrete Loop Quantum Gravity geometry prevents a singularity. Quantum repulsive pressure halts collapse at a_min and triggers a violent rebound.';
+      } else if (state.t < 0) {
+        // Phase 1: Gravitational Collapse (Big Crunch)
+        ui.telForceBadge.textContent = 'GRAVITY (Collapse)';
+        ui.telForceBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-mono-tech font-semibold bg-blue-500/20 text-blue-300 border border-blue-400/40';
+        ui.telDoppler.textContent = 'BLUESHIFT (z < 0)';
+        ui.telDoppler.className = 'text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30';
+        ui.phasePulse.className = 'inline-block w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_12px_#38bdf8]';
+        ui.epochDescription.textContent = 'Phase I — Gravitational Collapse (Big Crunch): Cosmic filaments and galactic clusters accelerate inward. Relativistic Doppler blueshift shifts light toward electric cyan and ultraviolet.';
+      } else if (state.t < 0.35) {
+        // Phase 3a: Primordial Rebound & Inflationary Expansion
+        ui.telForceBadge.textContent = 'INFLATION / REBOUND';
+        ui.telForceBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-mono-tech font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/40';
+        ui.telDoppler.textContent = 'REDSHIFT (z > 0)';
+        ui.telDoppler.className = 'text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30';
+        ui.phasePulse.className = 'inline-block w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_12px_#fbbf24]';
+        ui.epochDescription.textContent = 'Phase III-A — The Rebound (Our Big Bang): A relativistic shockwave of primordial plasma expands outward, cooling rapidly and coalescing into a newly formed cosmic web.';
+      } else {
+        // Phase 3b: Late-Time Dark Energy Accelerated Expansion
+        ui.telForceBadge.textContent = 'DARK ENERGY (Λ)';
+        ui.telForceBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-mono-tech font-semibold bg-rose-500/20 text-rose-300 border border-rose-400/40';
+        ui.telDoppler.textContent = 'DEEP REDSHIFT (z ≫ 0)';
+        ui.telDoppler.className = 'text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/30';
+        ui.phasePulse.className = 'inline-block w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_12px_#f43f5e]';
+        ui.epochDescription.textContent = 'Phase III-B — Dark Energy Acceleration: Spacetime stretches exponentially under cosmological constant Λ. Distant galaxies exhibit progressive cosmological redshift into deep crimson.';
+      }
+    }
+
+    // Scrubber interaction
+    ui.scrubber.addEventListener('input', (e) => {
+      simState.cosmicTime = parseFloat(e.target.value);
+    });
+
+    // Play / Pause toggle
+    ui.btnPlayPause.addEventListener('click', () => {
+      simState.playing = !simState.playing;
+      ui.playIcon.textContent = simState.playing ? '❚❚' : '▶';
+      ui.playLabel.textContent = simState.playing ? 'Pause' : 'Play';
+    });
+
+    // Reset button
+    ui.btnReset.addEventListener('click', () => {
+      simState.cosmicTime = -0.78;
+      simState.playing = true;
+      ui.playIcon.textContent = '❚❚';
+      ui.playLabel.textContent = 'Pause';
+      ui.scrubber.value = simState.cosmicTime;
+      camera.position.set(0, 16, 46);
+      controls.target.set(0, 0, 0);
+      simState.autoOrbit = true;
+      controls.autoRotate = true;
+    });
+
+    // Phase Jump Buttons
+    document.querySelectorAll('.phase-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetT = parseFloat(btn.getAttribute('data-jump'));
+        simState.cosmicTime = targetT;
+        ui.scrubber.value = targetT;
+        simState.playing = true;
+        ui.playIcon.textContent = '❚❚';
+        ui.playLabel.textContent = 'Pause';
+      });
+    });
+
+    // Quantum Repulsion Slider
+    ui.sliderRepulsion.addEventListener('input', (e) => {
+      simState.aMin = parseFloat(e.target.value);
+      ui.valRepulsion.textContent = `a_min = ${simState.aMin.toFixed(2)}`;
+    });
+
+    // Dark Energy Rate Slider
+    ui.sliderDarkEnergy.addEventListener('input', (e) => {
+      simState.darkEnergyRate = parseFloat(e.target.value);
+      ui.valDarkEnergy.textContent = `Λ = ${simState.darkEnergyRate.toFixed(2)}×`;
+    });
+
+    // 4K Ultra DPR Mode Toggle
+    ui.btn4K.addEventListener('click', () => {
+      simState.ultra4K = !simState.ultra4K;
+      ui.btn4K.textContent = simState.ultra4K ? 'DPR: 4K MAX' : 'DPR: AUTO';
+      ui.btn4K.classList.toggle('border-sky-400', simState.ultra4K);
+      ui.btn4K.classList.toggle('text-sky-300', simState.ultra4K);
+      updatePixelRatio();
+      cosmicWeb.material.uniforms.uPixelRatio.value = renderer.getPixelRatio();
+    });
+
+    // HUD Visibility Toggle
+    ui.btnToggleHud.addEventListener('click', () => {
+      simState.hudVisible = !simState.hudVisible;
+      ui.telemetryPanel.classList.toggle('hud-visible', simState.hudVisible);
+      ui.telemetryPanel.classList.toggle('hud-hidden', !simState.hudVisible);
+      ui.controlsPanel.classList.toggle('hud-visible', simState.hudVisible);
+      ui.controlsPanel.classList.toggle('hud-hidden', !simState.hudVisible);
+    });
+
+    // Responsive Resize Handler
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      updatePixelRatio();
+    });
+
+    // =========================================================================
+    // 8. MAIN REAL-TIME 60FPS ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const baseCameraOffset = new THREE.Vector3();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // Advance cyclic cosmic timeline when playing
+      if (simState.playing) {
+        // Slow down time dilation slightly right around the Quantum Bounce (t ≈ 0)
+        // so the viewer experiences the Planck-scale repulsion clearly
+        const proximityToBounce = Math.exp(-(simState.cosmicTime * simState.cosmicTime) / 0.015);
+        const timeDilation = 1.0 - 0.58 * proximityToBounce;
+        simState.cosmicTime += dt * simState.playbackSpeed * timeDilation;
+
+        // Loop smoothly back to Big Crunch after full expansion cycle
+        if (simState.cosmicTime > 1.0) {
+          simState.cosmicTime = -1.0;
+        }
+        ui.scrubber.value = simState.cosmicTime;
+      }
+
+      // Evaluate Loop Quantum Cosmology physics state
+      const cosmo = evaluateCosmology(simState.cosmicTime, simState.aMin, simState.darkEnergyRate);
+
+      // Update Particle Cosmic Web Shader Uniforms
+      cosmicWeb.material.uniforms.uTime.value = elapsed;
+      cosmicWeb.material.uniforms.uScaleFactor.value = cosmo.a;
+      cosmicWeb.material.uniforms.uVelocity.value = cosmo.dadt;
+      cosmicWeb.material.uniforms.uBounceIntensity.value = cosmo.bounceIntensity;
+      cosmicWeb.material.uniforms.uDarkEnergy.value = simState.darkEnergyRate;
+
+      // Update 3D Spacetime Manifold Grid Uniforms
+      spacetimeGrid.material.uniforms.uTime.value = elapsed;
+      spacetimeGrid.material.uniforms.uScaleFactor.value = cosmo.a;
+      spacetimeGrid.material.uniforms.uVelocity.value = cosmo.dadt;
+      spacetimeGrid.material.uniforms.uBounceIntensity.value = cosmo.bounceIntensity;
+
+      // Update Quantum Core & Relativistic Shockwave
+      const coreScale = Math.max(0.25, cosmo.a * 1.15) * (1.0 + cosmo.bounceIntensity * 0.75);
+      quantumCore.coreMesh.scale.setScalar(coreScale);
+      quantumCore.coreMesh.rotation.y = elapsed * 0.65;
+      quantumCore.coreMesh.rotation.z = elapsed * 0.42;
+      quantumCore.coreMat.uniforms.uTime.value = elapsed;
+      quantumCore.coreMat.uniforms.uBounceIntensity.value = cosmo.bounceIntensity;
+      quantumCore.coreMat.uniforms.uScaleFactor.value = cosmo.a;
+
+      // Shockwave expands immediately after t = 0 bounce
+      if (cosmo.t >= -0.02 && cosmo.t <= 0.65) {
+        const progress = Math.max(0, (cosmo.t + 0.02) / 0.67);
+        const shockRadius = 1.2 + Math.pow(progress, 0.72) * 58.0;
+        const shockAlpha = Math.sin(Math.min(1.0, progress) * Math.PI) * (1.0 - progress * 0.65) * 0.85;
+        quantumCore.shockMesh.visible = true;
+        quantumCore.shockMesh.scale.setScalar(shockRadius);
+        quantumCore.shockMat.uniforms.uTime.value = elapsed;
+        quantumCore.shockMat.uniforms.uShockAlpha.value = shockAlpha;
+      } else {
+        quantumCore.shockMesh.visible = false;
+        quantumCore.shockMat.uniforms.uShockAlpha.value = 0.0;
+      }
+
+      // Adaptive HDR Bloom & Chromatic Aberration Surge at Quantum Bounce
+      bloomPass.strength = 0.78 + cosmo.bounceIntensity * 1.35;
+      bloomPass.radius = 0.58 + cosmo.bounceIntensity * 0.25;
+      chromaticPass.uniforms.uAberration.value = 0.001 + cosmo.bounceIntensity * 0.0085;
+      chromaticPass.uniforms.uTime.value = elapsed;
+
+      // Subtle relativistic camera tremor during peak Planck bounce impulse
+      controls.update();
+      if (cosmo.bounceIntensity > 0.15) {
+        const shakeAmp = Math.pow(cosmo.bounceIntensity, 2.0) * 0.16;
+        baseCameraOffset.set(
+          Math.sin(elapsed * 53.0) * shakeAmp,
+          Math.cos(elapsed * 47.0) * shakeAmp,
+          Math.sin(elapsed * 41.0) * shakeAmp
+        );
+        camera.position.add(baseCameraOffset);
+        composer.render();
+        camera.position.sub(baseCameraOffset);
+      } else {
+        composer.render();
+      }
+
+      // Update Scientific Telemetry Readout
+      updateTelemetryHUD(cosmo);
+    }
+
+    window.addEventListener('load', () => {
+      animate();
+    });
+  </script>
+</body>
+</html>
