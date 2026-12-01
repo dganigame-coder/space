@@ -1,52 +1,60 @@
-import * as THREE from 'three';
+import * as THREE from 'https://esm.sh/three@0.170.0';
 
-export function createBlackHole(scene, config) {
+export function createBlackHole(scene, config = {}) {
     const group = new THREE.Group();
-    const radius = config.size || 50000;
+    const radius = config.size || config.radius || 50000;
 
     // =========================================================
-    // 1. THE SINGULARITY
+    // 1. EVENT HORIZON SHADOW (Absolute Light Trap)
     // =========================================================
-    const coreGeo = new THREE.SphereGeometry(radius, 64, 64);
+    const coreGeo = new THREE.SphereGeometry(radius, 96, 96);
     const coreMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
     const core = new THREE.Mesh(coreGeo, coreMat);
     group.add(core);
 
     // =========================================================
-    // 2. THE DYNAMIC PHOTON RING
+    // 2. RELATIVISTIC PHOTON RING & EINSTEIN HALO
     // =========================================================
-    const photonGeo = new THREE.SphereGeometry(radius * 1.05, 64, 64);
+    const photonGeo = new THREE.SphereGeometry(radius * 1.18, 96, 96);
     const photonMat = new THREE.ShaderMaterial({
         uniforms: {
-            color: { value: new THREE.Color(0xffddbb) }, // Adjusted for a hotter, cinematic look
-            viewVector: { value: new THREE.Vector3() },
-            uTime: { value: 0.0 } // Added for dynamic pulsing
+            uColorCore: { value: new THREE.Color(0xfff5e4) },
+            uColorEdge: { value: new THREE.Color(0xff7722) },
+            uTime: { value: 0.0 }
         },
-        vertexShader: `
-            varying vec3 vNormal;
-            varying vec3 vPositionNormal;
-            varying vec3 vWorldPosition;
+        vertexShader: /* glsl */`
+            varying vec3 vNormalWorld;
+            varying vec3 vWorldPos;
             void main() {
-                vNormal = normalize(normalMatrix * normal);
-                vPositionNormal = normalize((modelViewMatrix * vec4(position, 1.0)).xyz);
-                vWorldPosition = (modelMatrix * vec4(position, 1.0)).xyz;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                vec4 worldPos = modelMatrix * vec4(position, 1.0);
+                vWorldPos = worldPos.xyz;
+                vNormalWorld = normalize(mat3(modelMatrix) * normal);
+                gl_Position = projectionMatrix * viewMatrix * worldPos;
             }
         `,
-        fragmentShader: `
-            uniform vec3 color;
+        fragmentShader: /* glsl */`
+            uniform vec3 uColorCore;
+            uniform vec3 uColorEdge;
             uniform float uTime;
-            varying vec3 vNormal;
-            varying vec3 vPositionNormal;
-            varying vec3 vWorldPosition;
-            
+            varying vec3 vNormalWorld;
+            varying vec3 vWorldPos;
+
             void main() {
-                // High-frequency quantum shimmer at the innermost stable circular orbit
-                float shimmer = 0.8 + 0.2 * sin(uTime * 15.0 + vWorldPosition.y * 0.01 + vWorldPosition.x * 0.01);
-                
-                // Fresnel equation to calculate perfect glowing rim
-                float intensity = pow(0.15 - dot(vNormal, vPositionNormal), 4.0) * shimmer;
-                gl_FragColor = vec4(color * 2.5, intensity);
+                vec3 viewDir = normalize(cameraPosition - vWorldPos);
+                // Grazing angle at the photon sphere silhouette
+                float ndotv = abs(dot(normalize(vNormalWorld), viewDir));
+                float rim = pow(clamp(1.0 - ndotv, 0.0, 1.0), 4.5);
+
+                // Relativistic frame-dragging shimmer around the photon orbit
+                float angle = atan(vNormalWorld.y, vNormalWorld.x);
+                float shimmer = 0.85 + 0.15 * sin(angle * 6.0 - uTime * 3.5);
+
+                // Doppler asymmetry (left/approaching side hotter & brighter)
+                float doppler = clamp(0.65 + 0.55 * vNormalWorld.x, 0.35, 1.45);
+
+                vec3 col = mix(uColorEdge, uColorCore, pow(rim, 1.8)) * doppler * shimmer * 3.2;
+                float alpha = smoothstep(0.05, 0.95, rim);
+                gl_FragColor = vec4(col, alpha);
             }
         `,
         transparent: true,
@@ -58,72 +66,112 @@ export function createBlackHole(scene, config) {
     group.add(photonRing);
 
     // =========================================================
-    // 3. 4K PROCEDURAL ACCRETION DISK 
+    // 3. 4K PROCEDURAL TURBULENT ACCRETION DISK (EQUATORIAL)
     // =========================================================
-    const diskGeo = new THREE.RingGeometry(radius * 1.5, radius * 6, 128, 64);
-    
+    const diskGeo = new THREE.RingGeometry(radius * 1.45, radius * 6.5, 192, 96);
+
+    const diskShaderFragment = /* glsl */`
+        uniform float uTime;
+        uniform vec3 uHotColor;
+        uniform vec3 uMidColor;
+        uniform vec3 uCoolColor;
+        uniform float uSpinDir;
+        varying vec2 vUv;
+        varying vec3 vLocalPos;
+        varying vec3 vWorldPos;
+
+        float hash(vec2 p) {
+            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+
+        float noise(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            return mix(
+                mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+                mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+                u.y
+            );
+        }
+
+        float fbm(vec2 p) {
+            float v = 0.0;
+            float a = 0.5;
+            mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+            for (int i = 0; i < 6; i++) {
+                v += a * noise(p);
+                p = rot * p * 2.03;
+                a *= 0.5;
+            }
+            return v;
+        }
+
+        void main() {
+            // Normalized radial coordinate [0..1] across the ring
+            float rLen = length(vLocalPos.xy);
+            float innerR = ${ (radius * 1.45).toFixed(1) };
+            float outerR = ${ (radius * 6.5).toFixed(1) };
+            float t = clamp((rLen - innerR) / (outerR - innerR), 0.0, 1.0);
+
+            float angle = atan(vLocalPos.y, vLocalPos.x);
+
+            // Keplerian differential rotation (inner plasma orbits much faster than outer plasma)
+            float angularVel = (2.8 / (0.35 + t)) * uSpinDir;
+            float twistedAngle = angle + uTime * angularVel - log(0.2 + t) * 3.5;
+
+            // Multi-octave domain-warped filaments
+            vec2 flowCoord = vec2(twistedAngle * 3.0, t * 14.0 - uTime * 0.4);
+            float warp = fbm(flowCoord * 1.5);
+            float filaments = fbm(flowCoord + vec2(warp * 2.2, -warp * 1.4));
+            float fineRings = 0.75 + 0.25 * sin(t * 55.0 + filaments * 6.0);
+
+            float density = clamp(filaments * fineRings * 1.45, 0.0, 1.5);
+
+            // Relativistic Doppler beaming based on tangent velocity vs camera line-of-sight
+            vec3 tangent = normalize(vec3(-sin(angle), 0.0, cos(angle)));
+            vec3 toCam = normalize(cameraPosition - vWorldPos);
+            float doppler = pow(clamp(1.0 + dot(tangent, toCam) * 0.55, 0.35, 1.75), 1.6);
+
+            // Blackbody temperature gradient from white-hot ISCO to deep ember outer edge
+            vec3 tempColor = mix(uHotColor, uMidColor, smoothstep(0.0, 0.32, t));
+            tempColor = mix(tempColor, uCoolColor, smoothstep(0.32, 0.95, t));
+
+            // Inner photon-ring boost
+            float iscoGlow = exp(-t * 9.0) * 1.6;
+            vec3 finalColor = (tempColor * density + uHotColor * iscoGlow) * doppler * 2.1;
+
+            float edgeFade = smoothstep(0.0, 0.08, t) * smoothstep(1.0, 0.62, t);
+            float alpha = clamp(edgeFade * (density * 0.85 + 0.15), 0.0, 1.0);
+
+            if (alpha < 0.005) discard;
+            gl_FragColor = vec4(finalColor, alpha);
+        }
+    `;
+
+    const diskVertexShader = /* glsl */`
+        varying vec2 vUv;
+        varying vec3 vLocalPos;
+        varying vec3 vWorldPos;
+        void main() {
+            vUv = uv;
+            vLocalPos = position;
+            vec4 worldPos = modelMatrix * vec4(position, 1.0);
+            vWorldPos = worldPos.xyz;
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+        }
+    `;
+
     const diskMat = new THREE.ShaderMaterial({
         uniforms: {
             uTime: { value: 0.0 },
-            // Colors adjusted to match the intensely hot, pale aesthetic of the reference image
-            uHotColor: { value: new THREE.Color(0xffffff) },  
-            uMidColor: { value: new THREE.Color(0xffd5b8) },  
-            uCoolColor: { value: new THREE.Color(0x3a1005) }  
+            uHotColor: { value: new THREE.Color(0xffffff) },
+            uMidColor: { value: new THREE.Color(0xffbe7b) },
+            uCoolColor: { value: new THREE.Color(0x4a1204) },
+            uSpinDir: { value: 1.0 }
         },
-        vertexShader: `
-            varying vec2 vUv;
-            varying vec3 vPos;
-            void main() {
-                vUv = uv;
-                vPos = position;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-        `,
-        fragmentShader: `
-            uniform float uTime;
-            uniform vec3 uHotColor;
-            uniform vec3 uMidColor;
-            uniform vec3 uCoolColor;
-            varying vec2 vUv;
-            varying vec3 vPos;
-
-            float random(vec2 st) { return fract(sin(dot(st.xy, vec2(12.9898,78.233))) * 43758.5453123); }
-            float noise(vec2 st) {
-                vec2 i = floor(st); vec2 f = fract(st);
-                float a = random(i); float b = random(i + vec2(1.0, 0.0));
-                float c = random(i + vec2(0.0, 1.0)); float d = random(i + vec2(1.0, 1.0));
-                vec2 u = f * f * (3.0 - 2.0 * f);
-                return mix(a, b, u.x) + (c - a)* u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
-            }
-            float fbm(vec2 st) {
-                float v = 0.0; float a = 0.5;
-                for (int i = 0; i < 5; i++) {
-                    v += a * noise(st); st = st * 2.0; a *= 0.5;
-                }
-                return v;
-            }
-
-            void main() {
-                vec2 center = vec2(0.5, 0.5);
-                float dist = distance(vUv, center) * 2.0;
-                float angle = atan(vUv.y - 0.5, vUv.x - 0.5);
-
-                // Relativistic Doppler Beaming (Brighter on side spinning toward camera)
-                float doppler = 1.0 + sin(angle) * 0.7; 
-                
-                // Advanced plasma swirling math with dynamic time distortion
-                vec2 spiralUv = vec2(angle * 4.0 + uTime * 3.0, dist * 6.0 - uTime * 1.5);
-                float plasma = fbm(spiralUv + fbm(spiralUv * 2.0)); // Domain warping for gaseous look
-
-                vec3 baseColor = mix(uHotColor, uMidColor, smoothstep(0.0, 0.4, dist));
-                baseColor = mix(baseColor, uCoolColor, smoothstep(0.4, 1.0, dist));
-
-                vec3 finalColor = baseColor * plasma * doppler * 2.5; // Boosted emission
-                
-                float alpha = smoothstep(0.0, 0.15, dist) * smoothstep(1.0, 0.7, dist);
-                gl_FragColor = vec4(finalColor, alpha * (plasma * 0.8 + 0.2));
-            }
-        `,
+        vertexShader: diskVertexShader,
+        fragmentShader: diskShaderFragment,
         transparent: true,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
@@ -135,59 +183,58 @@ export function createBlackHole(scene, config) {
     group.add(accretionDisk);
 
     // =========================================================
-    // 4. LENSING HALO (Decoupled Material for independent flow)
+    // 4. GRAVITATIONALLY LENSED EINSTEIN ARCH (BILLBOARDED WARP)
     // =========================================================
-    // Clone the material so the warped light flows at a different 
-    // visual frequency than the main equatorial disk.
-    const haloMat = diskMat.clone();
-    const lensingHalo = new THREE.Mesh(diskGeo, haloMat);
-    lensingHalo.rotation.y = 0.25; // increased offset for stronger gravitational warping illusion
-    lensingHalo.rotation.x = Math.PI / 2;
-    
-    // Scale it slightly up to encapsulate the core better
-    lensingHalo.scale.set(1.05, 1.05, 1.05); 
-    group.add(lensingHalo);
+    // Simulates light from the far side of the disk bending over & under the shadow
+    const lensGeo = new THREE.RingGeometry(radius * 1.12, radius * 3.4, 160, 48);
+    const lensMat = diskMat.clone();
+    lensMat.uniforms.uSpinDir.value = -0.85;
+    lensMat.uniforms.uMidColor.value = new THREE.Color(0xffd2a6);
+
+    const lensingArch = new THREE.Mesh(lensGeo, lensMat);
+    lensingArch.scale.set(1.02, 1.16, 1.0);
+    group.add(lensingArch);
 
     // =========================================================
-    // 5. LIGHTING & ANIMATION LOOP
+    // 5. LIGHTING & UNIFIED ANIMATION LOOP
     // =========================================================
-    const light = new THREE.PointLight(0xffddbb, 20, radius * 300);
+    const light = new THREE.PointLight(0xffddb0, 18, radius * 250);
     group.add(light);
 
-    group.userData = {
-        type: 'blackhole',
-        name: config.name || 'The Great Singularity',
-        r: radius * 20, 
-        
-        update: (timeElapsed) => {
-            // 1. Drive shader time independently to simulate complex light paths
-            diskMat.uniforms.uTime.value = timeElapsed * 0.0005;
-            haloMat.uniforms.uTime.value = timeElapsed * 0.0007; 
-            photonMat.uniforms.uTime.value = timeElapsed;
+    const updateRoutine = (timeElapsed = performance.now()) => {
+        const tSec = timeElapsed * 0.001;
+        diskMat.uniforms.uTime.value = tSec * 0.45;
+        lensMat.uniforms.uTime.value = tSec * 0.55;
+        photonMat.uniforms.uTime.value = tSec;
 
-            // 2. Physically rotate the disk meshes for macro-dynamics
-            // (Because they are rotated Math.PI/2 on X, rotating Z spins them like a record)
-            accretionDisk.rotation.z -= 0.001;
-            lensingHalo.rotation.z -= 0.0015; // Inner halo orbits slightly faster
+        accretionDisk.rotation.z -= 0.0008;
 
-            // 3. Keep the photon ring Fresnel effect perfectly aimed at the camera
-            if (scene.camera) {
-                photonMat.uniforms.viewVector.value = new THREE.Vector3().subVectors(
-                    scene.camera.position, 
-                    photonRing.position
-                );
-            }
+        // Orient the Einstein lensing arch toward the camera while keeping its equatorial roll locked
+        if (scene && scene.camera) {
+            lensingArch.quaternion.copy(scene.camera.quaternion);
         }
     };
 
-    group.position.set(config.x, config.y, config.z);
-    scene.add(group);
+    group.name = config.name || 'Gargantua Singularity';
+    group.r = radius * 16;
+    group.radius = radius * 16;
+    group.userData = {
+        type: 'blackhole',
+        name: group.name,
+        info: config.info || 'Supermassive Kerr black hole with relativistic accretion disk and gravitational lensing.',
+        r: radius * 16,
+        radius: radius * 16,
+        update: updateRoutine
+    };
+    group.onUpdate = updateRoutine;
 
-    // Prevent frustum culling disappearance 
+    group.position.set(config.x || 0, config.y || 0, config.z || 0);
+    if (scene && typeof scene.add === 'function') {
+        scene.add(group);
+    }
+
     group.traverse((child) => {
-        if (child.isMesh) {
-            child.frustumCulled = false;
-        }
+        if (child.isMesh) child.frustumCulled = false;
     });
 
     return group;
