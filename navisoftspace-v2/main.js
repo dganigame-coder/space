@@ -1,4 +1,4 @@
-```javascript
+
 import { Engine } from './engine.js';
 import * as THREE from 'https://esm.sh/three@0.170.0';
 
@@ -23,4 +23,3 @@ engine.init().then(() => {
 
     engine.start();
 });
-```
