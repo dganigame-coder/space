@@ -5,6 +5,10 @@ let runtimeBehavior = null; // Compiled AI function pointer
 
 function init() {
   const container = document.getElementById('viewport');
+  if (!container) {
+    console.error("Viewport container not found!");
+    return;
+  }
   
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(75, container.clientWidth / container.clientHeight, 0.1, 1000);
@@ -77,7 +81,6 @@ function setupVoiceCommander() {
 
     // 3. Compile AI Code at Runtime
     try {
-      // Creates a dynamic function execution scope
       runtimeBehavior = new Function('mesh', 'time', worldConfig.rotationJs);
     } catch (e) {
       console.error("Runtime code evaluation error:", e);
@@ -96,12 +99,10 @@ function animate(time) {
 
   const t = time * 0.001;
 
-  // Execute AI-generated code if compiled
   if (runtimeBehavior && planet) {
     try {
       runtimeBehavior(planet, t);
     } catch (err) {
-      // Fallback basic rotation
       planet.rotation.y += 0.005;
     }
   } else if (planet) {
@@ -111,4 +112,4 @@ function animate(time) {
   renderer.render(scene, camera);
 }
 
-init();
+window.addEventListener('DOMContentLoaded', init);
