@@ -1,4 +1,3 @@
-
 import { Engine } from './engine.js';
 import * as THREE from 'https://esm.sh/three@0.170.0';
 
@@ -16,10 +15,10 @@ const shaderMaterial = new THREE.ShaderMaterial({
 engine.init().then(() => {
     engine.initFullScreenQuad(shaderMaterial);
     
-    // Hook into the render loop to update uniforms using delta time
-    engine.onBeforeRender = (delta) => {
+    // Correctly registering the update hook
+    engine.registerUpdate('shaderUniforms', (delta) => {
         shaderMaterial.uniforms.uTime.value += delta;
-    };
+    }, 100);
 
     engine.start();
 });
