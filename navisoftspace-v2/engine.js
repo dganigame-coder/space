@@ -3,6 +3,7 @@ import { EffectComposer } from 'https://esm.sh/three@0.170.0/examples/jsm/postpr
 import { RenderPass } from 'https://esm.sh/three@0.170.0/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'https://esm.sh/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://esm.sh/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderLoader } from './ShaderLoader.js';
 
 export class Engine {
     constructor(scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000)) {
@@ -16,6 +17,18 @@ export class Engine {
         });
         this.composer = null;
         this.clock = new THREE.Clock();
+    }
+
+    async createShaderMaterial(vertPath, fragPath, uniforms = {}) {
+        const { vertexShader, fragmentShader } = await ShaderLoader.load(vertPath, fragPath);
+        return new THREE.ShaderMaterial({
+            vertexShader,
+            fragmentShader,
+            uniforms: {
+                uTime: { value: 0 },
+                ...uniforms
+            }
+        });
     }
 
     async init() {
