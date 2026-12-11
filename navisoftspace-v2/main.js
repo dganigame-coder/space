@@ -1,13 +1,16 @@
+```javascript
 import { Engine } from './engine.js';
 
 const engine = new Engine();
 
-function animate() {
-    requestAnimationFrame(animate);
-    engine.update();
-}
-
+// Initialize engine and register custom shader uniform updates
 engine.init().then(() => {
-    console.log("NaviSoftSpace Engine Initialized.");
-    animate();
+    engine.onUpdate((deltaTime, time) => {
+        // Pixel Alchemist: Uniform update hook
+        engine.shaderMaterial.uniforms.uTime.value = time;
+        engine.shaderMaterial.uniforms.uResolution.value.set(window.innerWidth, window.innerHeight);
+    });
+    
+    engine.start();
 });
+```
