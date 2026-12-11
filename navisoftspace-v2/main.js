@@ -1,6 +1,7 @@
 import { Engine } from './engine.js';
 
 const engine = new Engine();
+let frameCount = 0; // Added frame tracking
 
 engine.init().then(() => {
     const canvas = engine.renderer?.domElement;
@@ -21,9 +22,12 @@ engine.init().then(() => {
     // Verify onUpdate exists before calling
     if (typeof engine.onUpdate === 'function') {
         engine.onUpdate((deltaTime, time) => {
+            frameCount++; // Increment frame counter
             if (engine.shaderMaterial?.uniforms?.uTime) {
                 engine.shaderMaterial.uniforms.uTime.value = time;
             }
+            // Optional: Log every 600 frames to monitor health
+            if (frameCount % 600 === 0) console.log(`Engine Heartbeat: ${frameCount} frames processed.`);
         });
     } else {
         console.error("Engine: onUpdate method is missing or not a function.");
