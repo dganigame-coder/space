@@ -41,6 +41,12 @@ export async function initEngine(scene, camera, options = {}) {
         composer.setSize(width, height);
     });
 
-    return { renderer, composer, bloomPass };
+    // Return the engine interface
+    return { 
+        renderer, 
+        composer, 
+        bloomPass,
+        update: () => composer.render() 
+    };
 }
 ```
