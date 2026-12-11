@@ -1,32 +1,22 @@
-/**
- * Navisoft Space - Main Entry
- * Refactored for efficient DOM-aware resizing
- */
+import { Engine } from './engine.js';
 
-const canvas = document.querySelector('canvas');
+const engine = new Engine();
 
-// Initialize ResizeObserver to handle canvas responsiveness
-const resizeObserver = new ResizeObserver((entries) => {
-    for (const entry of entries) {
-        const { width, height } = entry.contentRect;
-        
-        // Update canvas internal resolution to match display size
-        if (canvas.width !== width || canvas.height !== height) {
-            canvas.width = width;
-            canvas.height = height;
-            
-            // Trigger internal update logic if defined
-            if (typeof updateResolution === 'function') {
-                updateResolution(width, height);
-            }
+engine.init().then(() => {
+    const canvas = engine.renderer.domElement;
+
+    const resizeObserver = new ResizeObserver(entries => {
+        for (let entry of entries) {
+            const { width, height } = entry.contentRect;
+            engine.shaderMaterial.uniforms.uResolution.value.set(width, height);
         }
-    }
+    });
+
+    resizeObserver.observe(canvas.parentElement || canvas);
+
+    engine.onUpdate((deltaTime, time) => {
+        engine.shaderMaterial.uniforms.uTime.value = time;
+    });
+    
+    engine.start();
 });
-
-// Start observing the canvas element
-if (canvas) {
-    resizeObserver.observe(canvas);
-}
-
-// Existing application logic follows...
-// ...
