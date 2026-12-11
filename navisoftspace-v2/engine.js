@@ -39,8 +39,12 @@ export class Engine {
         window.addEventListener('resize', () => {
             const width = window.innerWidth;
             const height = window.innerHeight;
+            const dpr = Math.min(window.devicePixelRatio, 2);
+
             this.camera.aspect = width / height;
             this.camera.updateProjectionMatrix();
+            
+            this.renderer.setPixelRatio(dpr);
             this.renderer.setSize(width, height);
             this.composer.setSize(width, height);
         });
