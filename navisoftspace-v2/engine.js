@@ -1,4 +1,3 @@
-```javascript
 import * as THREE from 'https://esm.sh/three@0.170.0';
 import { EffectComposer } from 'https://esm.sh/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'https://esm.sh/three@0.170.0/examples/jsm/postprocessing/RenderPass.js';
@@ -20,6 +19,16 @@ export async function initEngine(scene, camera, options = {}) {
     
     document.body.appendChild(renderer.domElement);
 
+    // Performance Monitor Overlay
+    const perfDisplay = document.createElement('div');
+    perfDisplay.style.position = 'absolute';
+    perfDisplay.style.top = '10px';
+    perfDisplay.style.left = '10px';
+    perfDisplay.style.color = '#00ff00';
+    perfDisplay.style.fontFamily = 'monospace';
+    perfDisplay.style.pointerEvents = 'none';
+    document.body.appendChild(perfDisplay);
+
     const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(
         window.innerWidth * dpr, 
         window.innerHeight * dpr, 
@@ -31,7 +40,8 @@ export async function initEngine(scene, camera, options = {}) {
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
 
-    // Resize Handler
+    const clock = new THREE.Clock();
+
     window.addEventListener('resize', () => {
         const width = window.innerWidth;
         const height = window.innerHeight;
@@ -41,12 +51,22 @@ export async function initEngine(scene, camera, options = {}) {
         composer.setSize(width, height);
     });
 
-    // Return the engine interface
     return { 
         renderer, 
         composer, 
         bloomPass,
-        update: () => composer.render() 
+        run: (updateCallback) => {
+            const animate = () => {
+                requestAnimationFrame(animate);
+                const dt = clock.getDelta();
+                
+                if (updateCallback) updateCallback(dt);
+                
+                composer.render();
+                
+                if (Math.random() > 0.9) perfDisplay.innerText = `FPS: ${Math.round(1/dt)}`;
+            };
+            animate();
+        }
     };
 }
-```
