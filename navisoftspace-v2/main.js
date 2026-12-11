@@ -1,37 +1,20 @@
+```javascript
 import { Engine } from './engine.js';
+import * as THREE from 'https://esm.sh/three@0.170.0';
 
 const engine = new Engine();
-let frameCount = 0; // Added frame tracking
+
+const shaderMaterial = new THREE.ShaderMaterial({
+    uniforms: {
+        uTime: { value: 0 },
+        uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) }
+    },
+    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position, 1.0); }`,
+    fragmentShader: `uniform float uTime; uniform vec2 uResolution; void main() { vec2 uv = gl_FragCoord.xy/uResolution; gl_FragColor = vec4(uv, 0.5 + 0.5*sin(uTime), 1.0); }`
+});
 
 engine.init().then(() => {
-    const canvas = engine.renderer?.domElement;
-    if (!canvas) return;
-
-    const resizeObserver = new ResizeObserver(entries => {
-        for (let entry of entries) {
-            const { width, height } = entry.contentRect;
-            // Use optional chaining to prevent crash if material isn't ready
-            if (engine.shaderMaterial?.uniforms?.uResolution) {
-                engine.shaderMaterial.uniforms.uResolution.value.set(width, height);
-            }
-        }
-    });
-
-    resizeObserver.observe(canvas.parentElement || canvas);
-
-    // Verify onUpdate exists before calling
-    if (typeof engine.onUpdate === 'function') {
-        engine.onUpdate((deltaTime, time) => {
-            frameCount++; // Increment frame counter
-            if (engine.shaderMaterial?.uniforms?.uTime) {
-                engine.shaderMaterial.uniforms.uTime.value = time;
-            }
-            // Optional: Log every 600 frames to monitor health
-            if (frameCount % 600 === 0) console.log(`Engine Heartbeat: ${frameCount} frames processed.`);
-        });
-    } else {
-        console.error("Engine: onUpdate method is missing or not a function.");
-    }
-    
+    engine.initFullScreenQuad(shaderMaterial);
     engine.start();
 });
+```
