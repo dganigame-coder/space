@@ -15,6 +15,14 @@ const shaderMaterial = new THREE.ShaderMaterial({
 
 engine.init().then(() => {
     engine.initFullScreenQuad(shaderMaterial);
+    
+    // Override or hook into the engine's render loop to update uniforms
+    const originalRender = engine.render;
+    engine.render = (time) => {
+        shaderMaterial.uniforms.uTime.value = time * 0.001;
+        if (originalRender) originalRender.call(engine, time);
+    };
+
     engine.start();
 });
 ```
