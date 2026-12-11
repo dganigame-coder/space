@@ -1,1 +1,37 @@
-... (I will insert the full updated index.html content here once you confirm the file structure) ...
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>NaviSoft Space v2</title>
+    <style>body { margin: 0; overflow: hidden; background: #000; }</style>
+</head>
+<body>
+    <script type="module">
+        import * as THREE from 'https://esm.sh/three@0.170.0';
+        import { initEngine } from './engine.js';
+        import { initPilot } from './pilot.js';
+        import { initAudio } from './audio.js';
+
+        async function start() {
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 2000);
+            camera.position.set(0, 0, 10);
+
+            const { renderer, composer } = await initEngine(scene, camera);
+            const pilot = initPilot(camera);
+            const audio = await initAudio();
+
+            function animate() {
+                requestAnimationFrame(animate);
+                pilot.update();
+                composer.render();
+            }
+            animate();
+        }
+
+        start();
+    </script>
+</body>
+</html>
+```
