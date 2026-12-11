@@ -1,0 +1,15 @@
+name: CI Build
+on:
+  push:
+    paths:
+      - 'navisoftspace-v2/**'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Validate Engine
+        run: |
+          echo "Running validation for navisoftspace-v2..."
+          # Add linting or build steps here
+          ls -la navisoftspace-v2/
