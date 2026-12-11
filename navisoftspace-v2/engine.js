@@ -60,6 +60,15 @@ export class Engine {
         });
     }
 
+    start() {
+        const loop = () => {
+            this.update();
+            requestAnimationFrame(loop);
+        };
+        loop();
+    }
+
+    onUpdate(callback) { this.updateHooks.add(callback); }
     addUpdateHook(callback) { this.updateHooks.add(callback); }
     removeUpdateHook(callback) { this.updateHooks.delete(callback); }
 
