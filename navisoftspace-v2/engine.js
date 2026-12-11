@@ -9,6 +9,7 @@ export class Engine {
         this.scene = scene;
         this.camera = camera;
         this.updateHooks = new Set();
+        this.materials = new Set();
         this.renderer = new THREE.WebGLRenderer({ 
             antialias: false, 
             powerPreference: "high-performance", 
@@ -19,13 +20,8 @@ export class Engine {
         this.shaderCache = new Map();
     }
 
-    async loadShader(url) {
-        if (this.shaderCache.has(url)) return this.shaderCache.get(url);
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(`Failed to load shader: ${url}`);
-        const code = await response.text();
-        this.shaderCache.set(url, code);
-        return code;
+    registerMaterial(material) {
+        this.materials.add(material);
     }
 
     async init() {
@@ -57,6 +53,13 @@ export class Engine {
             this.renderer.setPixelRatio(dpr);
             this.renderer.setSize(width, height);
             this.composer.setSize(width, height);
+
+            // Auto-update resolution for registered materials
+            for (const mat of this.materials) {
+                if (mat.uniforms?.uResolution) {
+                    mat.uniforms.uResolution.value.set(width, height);
+                }
+            }
         });
     }
 
@@ -68,19 +71,18 @@ export class Engine {
         loop();
     }
 
-    onUpdate(callback) { this.updateHooks.add(callback); }
-    addUpdateHook(callback) { this.updateHooks.add(callback); }
-    removeUpdateHook(callback) { this.updateHooks.delete(callback); }
-
     update() {
         const dt = this.clock.getDelta();
         const time = this.clock.getElapsedTime();
         
+        for (const mat of this.materials) {
+            if (mat.uniforms?.uTime) mat.uniforms.uTime.value = time;
+        }
+
         for (const hook of this.updateHooks) {
             hook(dt, time);
         }
 
         this.composer.render(dt);
-        return dt;
     }
 }
