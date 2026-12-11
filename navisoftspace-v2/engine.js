@@ -5,9 +5,10 @@ import { UnrealBloomPass } from 'https://esm.sh/three@0.170.0/examples/jsm/postp
 import { OutputPass } from 'https://esm.sh/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
 export class Engine {
-    constructor(scene, camera) {
+    constructor(scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000)) {
         this.scene = scene;
         this.camera = camera;
+        this.updateHooks = new Set();
         this.renderer = new THREE.WebGLRenderer({ 
             antialias: false, 
             powerPreference: "high-performance", 
@@ -45,8 +46,17 @@ export class Engine {
         });
     }
 
+    addUpdateHook(callback) { this.updateHooks.add(callback); }
+    removeUpdateHook(callback) { this.updateHooks.delete(callback); }
+
     update() {
         const dt = this.clock.getDelta();
+        const time = this.clock.getElapsedTime();
+        
+        for (const hook of this.updateHooks) {
+            hook(dt, time);
+        }
+
         this.composer.render(dt);
         return dt;
     }
