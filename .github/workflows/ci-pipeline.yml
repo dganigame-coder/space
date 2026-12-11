@@ -1,0 +1,32 @@
+name: Core Systems CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate-core:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Run Shader & Logic Tests
+        run: |
+          # Runs tests specifically targeting the shader-bridge and state machine
+          npm test -- --grep "shader-bridge" --grep "state-machine"
+
+      - name: Lint Codebase
+        run: |
+          # Ensures consistent code style across the project
+          npm run lint
