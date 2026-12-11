@@ -31,6 +31,16 @@ export async function initEngine(scene, camera, options = {}) {
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
 
+    // Resize Handler
+    window.addEventListener('resize', () => {
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height);
+        composer.setSize(width, height);
+    });
+
     return { renderer, composer, bloomPass };
 }
 ```
