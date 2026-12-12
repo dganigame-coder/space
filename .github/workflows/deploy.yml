@@ -23,8 +23,12 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: List build directory
-        run: ls -R
+      - name: Validate build output
+        run: |
+          if [ ! -d "dist" ]; then
+            echo "Error: Build directory 'dist' not found."
+            exit 1
+          fi
 
       - name: Deploy to Render
         run: |
