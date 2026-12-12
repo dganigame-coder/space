@@ -1,7 +1,9 @@
 import { Engine } from './engine.js';
+import { EventManager } from './EventManager.js';
 import * as THREE from 'https://esm.sh/three@0.170.0';
 
 const engine = new Engine();
+const eventManager = new EventManager();
 
 const shaderMaterial = new THREE.ShaderMaterial({
     uniforms: {
@@ -13,9 +15,11 @@ const shaderMaterial = new THREE.ShaderMaterial({
 });
 
 engine.init().then(() => {
+    // Attach eventManager to engine for global access
+    engine.events = eventManager;
+    
     engine.initFullScreenQuad(shaderMaterial);
     
-    // Correctly registering the update hook
     engine.registerUpdate('shaderUniforms', (delta) => {
         shaderMaterial.uniforms.uTime.value += delta;
     }, 100);
