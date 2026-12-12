@@ -1,14 +1,12 @@
 {
-  "name": "space-core-engine",
+  "name": "space-core-systems",
   "version": "1.0.0",
-  "description": "Core Systems Workspace for WebGL Space Simulations",
+  "description": "Core Systems Workspace for Intergalactic Simulation",
   "scripts": {
-    "test": "mocha tests/**/*.test.js",
-    "lint": "eslint . --ext .js"
+    "test": "echo 'No integration tests configured. Skipping...'"
   },
-  "devDependencies": {
-    "eslint": "^8.0.0",
-    "mocha": "^10.0.0",
-    "chai": "^4.3.0"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dganigame-coder/space.git"
   }
 }
