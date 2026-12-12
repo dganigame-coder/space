@@ -1,20 +1,18 @@
-import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+import * as THREE from 'https://esm.sh/three@0.170.0';
 
 export class UniverseGenerator {
     constructor(scene) {
         this.scene = scene;
         this.generatedSectors = new Set();
         this.cosmicBodies = [];
-        this.sectorSize = 50000; // Size of each massive chunk of space
+        this.sectorSize = 50000;
     }
 
-    // Call this in your engine loop tracking the camera position
     update(cameraPosition) {
         const sectorX = Math.floor(cameraPosition.x / this.sectorSize);
         const sectorZ = Math.floor(cameraPosition.z / this.sectorSize);
         const sectorKey = `${sectorX},${sectorZ}`;
 
-        // If we haven't visited this chunk of space, build it!
         if (!this.generatedSectors.has(sectorKey)) {
             this.generatedSectors.add(sectorKey);
             this.generateSector(sectorX, sectorZ);
@@ -22,11 +20,7 @@ export class UniverseGenerator {
     }
 
     generateSector(sX, sZ) {
-        // 👇 PROTECTION GATE: If the pilot is in or right next to Sector 0,0, 
-        // abort the random generator to save your handcrafted home planets!
-        if (Math.abs(sX) <= 1 && Math.abs(sZ) <= 1) {
-            return; 
-        }
+        if (Math.abs(sX) <= 1 && Math.abs(sZ) <= 1) return; 
 
         const originX = sX * this.sectorSize;
         const originZ = sZ * this.sectorSize;
@@ -41,29 +35,24 @@ export class UniverseGenerator {
         }
     }
 
-    // --- SYSTEM GENERATORS ---
-
     spawnSolarSystem(ox, oz) {
-        const numSuns = Math.floor(Math.random() * 3) + 1; // 1 = Single, 2 = Binary, 3 = Trinary Sun!
+        const numSuns = Math.floor(Math.random() * 3) + 1;
         const systemCenter = new THREE.Vector3(ox + this.rand(), Math.random() * 5000 - 2500, oz + this.rand());
 
-        // 1. Spawning the Stars
         for (let i = 0; i < numSuns; i++) {
             const starOffset = new THREE.Vector3((i - (numSuns-1)/2) * 1200, 0, 0);
             const starPos = systemCenter.clone().add(starOffset);
-            
             const starColors = [0xffaa00, 0xff3300, 0x00aaff, 0xffffff, 0x9900ff];
             const chosenColor = starColors[Math.floor(Math.random() * starColors.length)];
 
             this.createObject('star', starPos, 800, {
                 name: numSuns > 1 ? `Binary Core Star ${String.fromCharCode(65+i)}` : "Main Sequence Star",
                 color: chosenColor,
-                info: "High gravity stellar core. Solar static detected."
+                info: "High gravity stellar core."
             });
         }
 
-        // 2. Spawning Attendant Planets
-        const numPlanets = Math.floor(Math.random() * 6) + 2; // 2 to 8 planets
+        const numPlanets = Math.floor(Math.random() * 6) + 2;
         for (let i = 0; i < numPlanets; i++) {
             const orbitRadius = 4000 + (i * 3500);
             const angle = Math.random() * Math.PI * 2;
@@ -90,34 +79,28 @@ export class UniverseGenerator {
             name: "Gaseous Nebula Cloud",
             isBreathing: true,
             color: nebulaColor,
-            info: "Intense particulate concentration. Engine drag active."
+            info: "Intense particulate concentration."
         });
     }
 
     spawnCosmicAnomaly(ox, oz) {
         const pos = new THREE.Vector3(ox + this.rand(), Math.random() * 2000 - 1000, oz + this.rand());
-        
         if (Math.random() > 0.5) {
-            // Singularity
             this.createObject('blackhole', pos, 1500, {
                 name: "Class-G Singularity",
-                info: "Gravitational lensing detected. Structural compromise imminent."
+                info: "Gravitational lensing detected."
             });
         } else {
-            // Star Death
             this.createObject('supernova', pos, 3000, {
                 name: "Collapsing Supernova Remnant",
                 isBreathing: true,
-                info: "Stellar explosion framework. Extreme thermal output."
+                info: "Stellar explosion framework."
             });
         }
     }
 
-    // Helper to generate visual placeholders and bind metadata
     createObject(type, position, radius, userData) {
-        // Build base geometry depending on type
         let geo, mat;
-
         if (type === 'star') {
             geo = new THREE.SphereGeometry(radius, 32, 32);
             mat = new THREE.MeshBasicMaterial({ color: userData.color || 0xffffff });
@@ -125,7 +108,6 @@ export class UniverseGenerator {
             geo = new THREE.SphereGeometry(radius, 32, 32);
             mat = new THREE.MeshBasicMaterial({ color: 0x050505 });
         } else {
-            // Regular planets/clouds
             geo = new THREE.SphereGeometry(radius, 16, 16);
             mat = new THREE.MeshLambertMaterial({ 
                 color: userData.color || 0x888888, 
@@ -135,15 +117,10 @@ export class UniverseGenerator {
 
         const mesh = new THREE.Mesh(geo, mat);
         mesh.position.copy(position);
-        
-        // Feed userData properties exactly like your engine expectations
         mesh.userData = { type, r: radius, ...userData };
-
         this.scene.add(mesh);
-        this.cosmicBodies.push(mesh); // Track internally
+        this.cosmicBodies.push(mesh);
     }
 
-    rand() {
-        return (Math.random() - 0.5) * this.sectorSize;
-    }
+    rand() { return (Math.random() - 0.5) * this.sectorSize; }
 }
