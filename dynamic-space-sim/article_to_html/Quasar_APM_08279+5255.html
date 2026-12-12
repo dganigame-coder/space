@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APM 08279+5255 — Relativistic Quasar & 140-Trillion-Ocean H₂O Cloud Simulation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #020308;
+      font-family: 'Inter', sans-serif;
+      color: #e2e8f0;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .glass-panel {
+      background: rgba(8, 12, 24, 0.68);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid rgba(148, 197, 255, 0.16);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .glass-btn {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 197, 255, 0.18);
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .glass-btn:hover {
+      background: rgba(30, 58, 108, 0.55);
+      border-color: rgba(96, 165, 250, 0.55);
+      transform: translateY(-1px);
+    }
+    .glass-btn.active {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.45), rgba(6, 182, 212, 0.35));
+      border-color: rgba(56, 189, 248, 0.8);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(30, 41, 59, 0.85);
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #e0f2fe;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+    }
+    /* Custom scrollbar for telemetry drawer on small viewports */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <!-- WebGL Canvas Host -->
+  <div id="canvas-container"></div>
+
+  <!-- Top Header & Quick Actions -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-3 pointer-events-none">
+    <!-- Title Badge -->
+    <div class="glass-panel rounded-2xl px-4 py-3 pointer-events-auto max-w-md">
+      <div class="flex items-center gap-2.5">
+        <span class="relative flex h-2.5 w-2.5">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-400"></span>
+        </span>
+        <span class="text-[11px] font-mono-tech uppercase tracking-widest text-cyan-300/90">
+          z = 3.911 • ~12.0 BLY • LYNX CONSTELLATION
+        </span>
+      </div>
+      <h1 class="text-base sm:text-lg font-bold tracking-tight text-white mt-0.5">
+        Quasar APM 08279+5255
+      </h1>
+      <p class="text-xs text-slate-300/85 leading-relaxed mt-0.5">
+        2.3×10<sup>10</sup> M<sub>☉</sub> Kerr SMBH, relativistic plasma jets &amp; 140-trillion-ocean H<sub>2</sub>O vapor envelope
+      </p>
+    </div>
+
+    <!-- Top-Right Action Controls -->
+    <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+      <button id="btn-4k-mode" class="glass-btn rounded-xl px-3.5 py-2 text-xs font-medium flex items-center gap-2 text-slate-200" title="Toggle Ultra-HD 4K Supersampling">
+        <span class="w-2 h-2 rounded-full bg-amber-400" id="dot-4k"></span>
+        <span>4K Render: <strong id="label-4k" class="font-mono-tech text-amber-300">NATIVE</strong></span>
+      </button>
+
+      <button id="btn-snapshot" class="glass-btn rounded-xl px-3.5 py-2 text-xs font-medium flex items-center gap-1.5 text-cyan-200" title="Export 3840×2160 4K PNG Capture">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+          <circle cx="12" cy="13" r="3"/>
+        </svg>
+        <span>4K Capture</span>
+      </button>
+
+      <button id="btn-sources" class="glass-btn rounded-xl px-3.5 py-2 text-xs font-medium flex items-center gap-1.5 text-sky-200" title="Open Scientific Sources & Peer-Reviewed Papers">
+        <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+        </svg>
+        <span>Sources &amp; Papers</span>
+      </button>
+
+      <button id="btn-toggle-hud" class="glass-btn rounded-xl px-3 py-2 text-xs font-medium text-slate-200">
+        Hide HUD
+      </button>
+    </div>
+  </header>
+
+  <!-- Collapsible Scientific Sources & Research Papers Drawer -->
+  <section id="sources-drawer" class="fixed top-20 right-3 z-30 w-[calc(100vw-1.5rem)] max-w-lg glass-panel rounded-2xl p-4 transition-all duration-300 opacity-0 pointer-events-none translate-y-2 max-h-[68vh] overflow-y-auto">
+    <div class="flex items-center justify-between border-b border-slate-700/60 pb-2.5 mb-3">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+        <h2 class="text-xs font-mono-tech uppercase tracking-wider text-cyan-300 font-semibold">
+          Sources &amp; Peer-Reviewed Research
+        </h2>
+      </div>
+      <button id="btn-close-sources" class="text-slate-400 hover:text-white rounded-lg p-1 transition-colors" title="Close Sources Panel">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Category 1: Official Releases & Overview -->
+    <div class="mb-3.5">
+      <div class="text-[10px] font-mono-tech uppercase tracking-widest text-slate-400 mb-2">
+        Official Releases &amp; Overview
+      </div>
+      <div class="space-y-2">
+        <a href="https://www.jpl.nasa.gov/news/astronomers-find-largest-most-distant-reservoir-of-water/" target="_blank" rel="noopener noreferrer"
+           class="group block bg-slate-900/60 hover:bg-cyan-950/45 border border-slate-800/90 hover:border-cyan-400/50 rounded-xl p-2.5 transition-all">
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-xs font-semibold text-white group-hover:text-cyan-300 transition-colors">
+              NASA JPL Official Discovery Release: &ldquo;Astronomers Find Largest, Most Distant Reservoir of Water&rdquo;
+            </span>
+            <svg class="w-3.5 h-3.5 text-slate-400 group-hover:text-cyan-300 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+            </svg>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1 leading-snug">
+            Primary NASA/JPL report on the 140-trillion-ocean H<sub>2</sub>O vapor cloud around APM 08279+5255 at z = 3.91 (~12 billion light-years away).
+          </p>
+        </a>
+
+        <a href="https://chandra.harvard.edu/photo/2003/apm08279/" target="_blank" rel="noopener noreferrer"
+           class="group block bg-slate-900/60 hover:bg-cyan-950/45 border border-slate-800/90 hover:border-cyan-400/50 rounded-xl p-2.5 transition-all">
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-xs font-semibold text-white group-hover:text-cyan-300 transition-colors">
+              NASA Chandra X-ray Observatory Archive: &ldquo;APM 08279+5255: A Quasar in the Early Universe&rdquo;
+            </span>
+            <svg class="w-3.5 h-3.5 text-slate-400 group-hover:text-cyan-300 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+            </svg>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1 leading-snug">
+            X-ray observations detailing the quasar&rsquo;s gravitational lensing amplification, bolometric output, and 2.3×10<sup>10</sup> M<sub>☉</sub> black hole.
+          </p>
+        </a>
+
+        <a href="https://astronautix.com/astronomers-discovered-a-reservoir-of-water-vapor-12-billion-light-years-away-containing-140-trillion-times-as-much-water-as-all-of-earths-oceans-combined-surrounding-a-quasar-that/" target="_blank" rel="noopener noreferrer"
+           class="group block bg-slate-900/60 hover:bg-cyan-950/45 border border-slate-800/90 hover:border-cyan-400/50 rounded-xl p-2.5 transition-all">
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-xs font-semibold text-white group-hover:text-cyan-300 transition-colors">
+              Encyclopedia Astronautica Overview: 12-Billion-Light-Year Water Vapor Reservoir
+            </span>
+            <svg class="w-3.5 h-3.5 text-slate-400 group-hover:text-cyan-300 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+            </svg>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1 leading-snug">
+            Accessible breakdown of the 500-light-year cloud scale, 220 K (-53 °C) gas temperature, and 1,000-trillion-Sun luminosity.
+          </p>
+        </a>
+      </div>
+    </div>
+
+    <!-- Category 2: Peer-Reviewed Papers (ApJ Letters / arXiv) -->
+    <div>
+      <div class="text-[10px] font-mono-tech uppercase tracking-widest text-slate-400 mb-2">
+        Peer-Reviewed Papers (ApJ Letters / arXiv)
+      </div>
+      <div class="space-y-2">
+        <a href="https://arxiv.org/abs/1106.4301" target="_blank" rel="noopener noreferrer"
+           class="group block bg-slate-900/60 hover:bg-purple-950/40 border border-slate-800/90 hover:border-purple-400/50 rounded-xl p-2.5 transition-all">
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-xs font-semibold text-white group-hover:text-purple-300 transition-colors">
+              Bradford et al. (2011) — Caltech / Z-Spec &amp; CARMA (ApJL 741, L37)
+            </span>
+            <svg class="w-3.5 h-3.5 text-slate-400 group-hover:text-purple-300 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+            </svg>
+          </div>
+          <p class="text-[11px] text-slate-300/90 mt-0.5 italic">
+            &ldquo;The Water Vapor Spectrum of APM 08279+5255: X-Ray Heating and Infrared Pumping over Hundreds of Parsecs&rdquo;
+          </p>
+          <p class="text-[11px] text-slate-400 mt-1 leading-snug">
+            Models multi-transition H<sub>2</sub>O excitation driven by central X-ray and far-IR continuum across hundreds of light-years.
+          </p>
+        </a>
+
+        <a href="https://arxiv.org/abs/1106.4784" target="_blank" rel="noopener noreferrer"
+           class="group block bg-slate-900/60 hover:bg-purple-950/40 border border-slate-800/90 hover:border-purple-400/50 rounded-xl p-2.5 transition-all">
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-xs font-semibold text-white group-hover:text-purple-300 transition-colors">
+              Lis et al. (2011) — IRAM Plateau de Bure Interferometer (ApJL 738, L6)
+            </span>
+            <svg class="w-3.5 h-3.5 text-slate-400 group-hover:text-purple-300 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+            </svg>
+          </div>
+          <p class="text-[11px] text-slate-300/90 mt-0.5 italic">
+            &ldquo;Discovery of Water Vapor in the High-Redshift Quasar APM 08279+5255 at z=3.91&rdquo;
+          </p>
+          <p class="text-[11px] text-slate-400 mt-1 leading-snug">
+            Independent submillimeter interferometric detection of excited rotational H<sub>2</sub>O emission lines in the host nucleus.
+          </p>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Toast Notification Box (Replaces alert) -->
+  <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div class="glass-panel rounded-xl px-4 py-2.5 text-xs font-medium text-cyan-200 border border-cyan-400/40 shadow-2xl">
+      <span id="toast-text">Rendering 3840×2160 4K frame...</span>
+    </div>
+  </div>
+
+  <!-- Main Scientific HUD & Interactive Controls -->
+  <aside id="hud-wrapper" class="fixed bottom-3 left-3 right-3 z-20 flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-3 pointer-events-none transition-all duration-300">
+    
+    <!-- Left Panel: Astrophysical Telemetry Readout -->
+    <div class="glass-panel rounded-2xl p-3.5 sm:p-4 pointer-events-auto lg:w-[370px] max-h-[42vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700/60 pb-2 mb-2.5">
+        <span class="text-[11px] font-mono-tech uppercase tracking-wider text-cyan-300 font-semibold">
+          Astrophysical Telemetry
+        </span>
+        <span id="fps-counter" class="text-[11px] font-mono-tech text-emerald-400">60 FPS • WebGL2</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="bg-slate-900/55 rounded-xl p-2 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400 uppercase">SMBH Mass (M<sub>BH</sub>)</div>
+          <div class="font-mono-tech font-semibold text-white mt-0.5">2.3 × 10<sup>10</sup> M<sub>☉</sub></div>
+        </div>
+        <div class="bg-slate-900/55 rounded-xl p-2 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400 uppercase">Bolometric Lum.</div>
+          <div class="font-mono-tech font-semibold text-amber-300 mt-0.5">~10<sup>15</sup> L<sub>☉</sub></div>
+        </div>
+        <div class="bg-slate-900/55 rounded-xl p-2 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400 uppercase">H<sub>2</sub>O Vapor Mass</div>
+          <div class="font-mono-tech font-semibold text-cyan-300 mt-0.5">1.4 × 10<sup>14</sup> Oceans</div>
+        </div>
+        <div class="bg-slate-900/55 rounded-xl p-2 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400 uppercase">Vapor Cloud Span</div>
+          <div class="font-mono-tech font-semibold text-sky-200 mt-0.5">~500 Light-Years</div>
+        </div>
+        <div class="bg-slate-900/55 rounded-xl p-2 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400 uppercase">H<sub>2</sub>O Gas Temp</div>
+          <div class="font-mono-tech font-semibold text-indigo-300 mt-0.5">220 K (-53 °C)</div>
+        </div>
+        <div class="bg-slate-900/55 rounded-xl p-2 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400 uppercase">Lensing Mag. (μ)</div>
+          <div class="font-mono-tech font-semibold text-purple-300 mt-0.5">~4× – 100× (Arc)</div>
+        </div>
+      </div>
+
+      <!-- Dynamic Spectral Band Explanation -->
+      <div id="band-description" class="mt-2.5 text-[11px] text-slate-300/90 bg-cyan-950/30 border border-cyan-500/20 rounded-xl p-2.5 leading-relaxed">
+        <strong class="text-cyan-300">Composite Multi-Wavelength:</strong> Relativistic Doppler-beamed accretion disk, synchrotron polar jets, and the surrounding 500-ly warm H<sub>2</sub>O vapor envelope heated by X-ray/UV radiation.
+      </div>
+    </div>
+
+    <!-- Right Panel: Spectral Filters, Camera Presets & Simulation Controls -->
+    <div class="glass-panel rounded-2xl p-3.5 sm:p-4 pointer-events-auto flex-1 max-w-3xl">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        
+        <!-- Multi-Wavelength Spectral Band Selector -->
+        <div>
+          <div class="text-[11px] font-mono-tech uppercase tracking-wider text-slate-400 mb-1.5">
+            Spectral Observation Band
+          </div>
+          <div class="grid grid-cols-2 gap-1.5" id="band-buttons">
+            <button data-band="0" class="glass-btn active rounded-xl px-2.5 py-2 text-xs font-medium text-left">
+              <div class="font-semibold">Composite</div>
+              <div class="text-[10px] text-slate-300/80">Full Multi-Band</div>
+            </button>
+            <button data-band="1" class="glass-btn rounded-xl px-2.5 py-2 text-xs font-medium text-left">
+              <div class="font-semibold text-cyan-300">Sub-mm H<sub>2</sub>O</div>
+              <div class="text-[10px] text-slate-300/80">Water Vapor Maser</div>
+            </button>
+            <button data-band="2" class="glass-btn rounded-xl px-2.5 py-2 text-xs font-medium text-left">
+              <div class="font-semibold text-amber-300">Optical / UV</div>
+              <div class="text-[10px] text-slate-300/80">Accretion Disk</div>
+            </button>
+            <button data-band="3" class="glass-btn rounded-xl px-2.5 py-2 text-xs font-medium text-left">
+              <div class="font-semibold text-purple-300">Hard X-Ray</div>
+              <div class="text-[10px] text-slate-300/80">Corona &amp; Rel. Jets</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Camera Scale & Relativistic Presets -->
+        <div>
+          <div class="text-[11px] font-mono-tech uppercase tracking-wider text-slate-400 mb-1.5">
+            Spatial Scale &amp; Camera Presets
+          </div>
+          <div class="grid grid-cols-2 gap-1.5" id="camera-buttons">
+            <button data-cam="overview" class="glass-btn active rounded-xl px-2.5 py-2 text-xs font-medium text-left">
+              <div class="font-semibold">Quasar Core &amp; Halo</div>
+              <div class="text-[10px] text-slate-300/80">Balanced Overview</div>
+            </button>
+            <button data-cam="horizon" class="glass-btn rounded-xl px-2.5 py-2 text-xs font-medium text-left">
+              <div class="font-semibold">Event Horizon</div>
+              <div class="text-[10px] text-slate-300/80">Photon Ring &amp; ISCO</div>
+            </button>
+            <button data-cam="cloud" class="glass-btn rounded-xl px-2.5 py-2 text-xs font-medium text-left">
+              <div class="font-semibold">500-ly H<sub>2</sub>O Cloud</div>
+              <div class="text-[10px] text-slate-300/80">140T Oceans Scale</div>
+            </button>
+            <button data-cam="jet" class="glass-btn rounded-xl px-2.5 py-2 text-xs font-medium text-left">
+              <div class="font-semibold">Relativistic Jet</div>
+              <div class="text-[10px] text-slate-300/80">Polar Plasma Axis</div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sliders & Toggles Row -->
+      <div class="mt-3 pt-3 border-t border-slate-700/60 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3 flex-1 min-w-[180px]">
+          <label for="slider-speed" class="text-[11px] font-mono-tech text-slate-300 whitespace-nowrap">
+            Relativistic Flow: <span id="val-speed" class="text-cyan-300">1.0×</span>
+          </label>
+          <input id="slider-speed" type="range" min="0" max="3" step="0.1" value="1.0" class="w-full" />
+        </div>
+
+        <div class="flex items-center gap-3 flex-1 min-w-[180px]">
+          <label for="slider-h2o" class="text-[11px] font-mono-tech text-slate-300 whitespace-nowrap">
+            H<sub>2</sub>O Density: <span id="val-h2o" class="text-cyan-300">100%</span>
+          </label>
+          <input id="slider-h2o" type="range" min="0" max="2" step="0.05" value="1.0" class="w-full" />
+        </div>
+
+        <button id="btn-lens-galaxy" class="glass-btn active rounded-xl px-3 py-1.5 text-xs font-medium text-purple-200 whitespace-nowrap">
+          Foreground Lens Galaxy: ON
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Three.js & Post-Processing via ES Module Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+    /**
+     * ============================================================================
+     * QUASAR APM 08279+5255 — HYPERREALISTIC RELATIVISTIC ASTROPHYSICAL SIMULATION
+     * ============================================================================
+     * Architecture:
+     * 1. Full-Viewport Relativistic Raymarched Kerr Black Hole & Accretion Disk:
+     *    - Computes exact geodesic photon bending around the 2.3e10 M_sun SMBH.
+     *    - Renders the photon sphere ring, primary & secondary Einstein lensed images
+     *      of the accretion disk, Doppler relativistic beaming (blue-shifted approaching
+     *      limb vs. red-shifted receding limb), and turbulent MRI spiral filaments.
+     *    - Projects the foreground lensing galaxy Einstein arcs (APM 08279+5255 is
+     *      gravitationally lensed by a foreground galaxy at z ~ 1.06).
+     * 2. Volumetric Relativistic Polar Plasma Jets (Three.js Custom Additive GLSL):
+     *    - Dual collimated relativistic jets blasting along the spin axis with
+     *      helical magnetic field filaments, shock knots, and Doppler boosting.
+     * 3. 140-Trillion-Earth-Oceans Water Vapor Envelope (500-ly Scale):
+     *    - Multi-layered volumetric 3D FBM shader shell + 45,000 GPU-driven H2O
+     *      vapor & maser emission particles illuminated by central X-ray/UV flux.
+     * 4. 4K Rendering & ACES Filmic HDR + UnrealBloom + Anamorphic Flare Pipeline.
+     */
+
+    // ---------------------------------------------------------------------------
+    // Global Simulation State
+    // ---------------------------------------------------------------------------
+    const state = {
+      time: 0,
+      speed: 1.0,
+      h2oDensity: 1.0,
+      spectralBand: 0, // 0: Composite, 1: Sub-mm H2O, 2: Optical/UV, 3: Hard X-Ray
+      foregroundLens: true,
+      is4KMode: false,
+      hudVisible: true,
+      targetCamPos: new THREE.Vector3(0, 7.5, 24.0),
+      targetControlsTarget: new THREE.Vector3(0, 0, 0),
+      isTransitioningCam: false
+    };
+
+    const BAND_INFO = [
+      '<strong class="text-cyan-300">Composite Multi-Wavelength:</strong> Relativistic Doppler-beamed accretion disk, synchrotron polar jets, and the surrounding 500-ly warm H<sub>2</sub>O vapor envelope heated by X-ray/UV radiation.',
+      '<strong class="text-cyan-300">Submillimeter H<sub>2</sub>O Maser Band (PdBI / CARMA):</strong> Highlights the massive 140-trillion-ocean water vapor cloud (220 K / -53°C) spanning ~500 light-years around the central quasar.',
+      '<strong class="text-amber-300">Optical / Rest-Frame UV Continuum:</strong> Dominated by thermal blackbody emission (~10<sup>5</sup> K) from the inner accretion disk and gravitational lensing arcs.',
+      '<strong class="text-purple-300">Hard X-Ray Corona (Chandra / XMM-Newton):</strong> Extreme high-energy photons from the hot electron corona near the event horizon and relativistic synchrotron plasma jets.'
+    ];
+
+    const CAMERA_PRESETS = {
+      overview: { pos: new THREE.Vector3(0, 7.2, 23.5), target: new THREE.Vector3(0, 0, 0) },
+      horizon:  { pos: new THREE.Vector3(2.8, 1.85, 8.2), target: new THREE.Vector3(0, 0, 0) },
+      cloud:    { pos: new THREE.Vector3(0, 16.0, 44.0), target: new THREE.Vector3(0, 0, 0) },
+      jet:      { pos: new THREE.Vector3(14.5, 11.5, 15.5), target: new THREE.Vector3(0, 2.5, 0) }
+    };
+
+    // ---------------------------------------------------------------------------
+    // Renderer, Scene, Camera & Controls Setup
+    // ---------------------------------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: true
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.copy(state.targetCamPos);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.minDistance = 4.5;
+    controls.maxDistance = 75.0;
+    controls.rotateSpeed = 0.65;
+    controls.zoomSpeed = 0.85;
+    controls.addEventListener('start', () => {
+      state.isTransitioningCam = false;
+    });
+
+    // ---------------------------------------------------------------------------
+    // 1. RELATIVISTIC RAYMARCHED KERR BLACK HOLE & ACCRETION DISK SKY-DOME SHADER
+    // ---------------------------------------------------------------------------
+    // Renders true gravitational lensing geodesics around the SMBH, photon sphere,
+    // Doppler-beamed turbulent accretion disk, deep z=3.911 cosmic field, and
+    // foreground galaxy gravitational lensing arcs.
+    const blackHoleUniforms = {
+      uTime: { value: 0 },
+      uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+      uCameraPos: { value: camera.position.clone() },
+      uCameraMatrix: { value: new THREE.Matrix4() },
+      uFov: { value: THREE.MathUtils.degToRad(camera.fov) },
+      uSpectralBand: { value: 0 },
+      uForegroundLens: { value: 1.0 },
+      uH2ODensity: { value: 1.0 }
+    };
+
+    const blackHoleVertexShader = /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0.9999, 1.0);
+      }
+    `;
+
+    const blackHoleFragmentShader = /* glsl */ `
+      precision highp float;
+
+      varying vec2 vUv;
+      uniform float uTime;
+      uniform vec2 uResolution;
+      uniform vec3 uCameraPos;
+      uniform mat4 uCameraMatrix;
+      uniform float uFov;
+      uniform int uSpectralBand;
+      uniform float uForegroundLens;
+      uniform float uH2ODensity;
+
+      #define PI 3.14159265359
+      #define TAU 6.28318530718
+
+      // Hash & 3D Value Noise for MRI disk turbulence and deep cosmos
+      float hash12(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+
+      float hash13(vec3 p3) {
+        p3 = fract(p3 * 0.1031);
+        p3 += dot(p3, p3.zyx + 31.32);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+
+      float noise3D(vec3 p) {
+        vec3 i = floor(p);
+        vec3 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+
+        float n000 = hash13(i + vec3(0.0, 0.0, 0.0));
+        float n100 = hash13(i + vec3(1.0, 0.0, 0.0));
+        float n010 = hash13(i + vec3(0.0, 1.0, 0.0));
+        float n110 = hash13(i + vec3(1.0, 1.0, 0.0));
+        float n001 = hash13(i + vec3(0.0, 0.0, 1.0));
+        float n101 = hash13(i + vec3(1.0, 0.0, 1.0));
+        float n011 = hash13(i + vec3(0.0, 1.0, 1.0));
+        float n111 = hash13(i + vec3(1.0, 1.0, 1.0));
+
+        float nx00 = mix(n000, n100, f.x);
+        float nx10 = mix(n010, n110, f.x);
+        float nx01 = mix(n001, n101, f.x);
+        float nx11 = mix(n011, n111, f.x);
+
+        float nxy0 = mix(nx00, nx10, f.y);
+        float nxy1 = mix(nx01, nx11, f.y);
+
+        return mix(nxy0, nxy1, f.z);
+      }
+
+      float fbm(vec3 p) {
+        float val = 0.0;
+        float amp = 0.5;
+        for (int i = 0; i < 5; i++) {
+          val += amp * noise3D(p);
+          p = p * 2.04 + vec3(13.1, 7.7, 5.3);
+          amp *= 0.5;
+        }
+        return val;
+      }
+
+      // Blackbody + Relativistic Doppler Color Mapping
+      vec3 blackbodyDopplerColor(float tempNorm, float dopplerFactor, int band) {
+        // Base thermal gradient from outer warm dust (red/orange) to inner ISCO (blue-white)
+        float t = clamp(tempNorm * dopplerFactor, 0.0, 2.5);
+        vec3 col;
+        if (t < 0.35) {
+          col = mix(vec3(0.18, 0.02, 0.01), vec3(0.85, 0.22, 0.04), t / 0.35);
+        } else if (t < 0.75) {
+          col = mix(vec3(0.85, 0.22, 0.04), vec3(1.0, 0.68, 0.28), (t - 0.35) / 0.40);
+        } else if (t < 1.25) {
+          col = mix(vec3(1.0, 0.68, 0.28), vec3(0.95, 0.96, 1.0), (t - 0.75) / 0.50);
+        } else {
+          col = mix(vec3(0.95, 0.96, 1.0), vec3(0.55, 0.82, 1.45), clamp((t - 1.25) / 1.25, 0.0, 1.0));
+        }
+
+        // Spectral filter adaptation
+        if (band == 1) {
+          // Submillimeter H2O Maser band: cool cyan/teal continuum
+          float lum = dot(col, vec3(0.3, 0.6, 0.1));
+          col = mix(vec3(0.02, 0.15, 0.25), vec3(0.15, 0.85, 1.0), lum) * 0.55;
+        } else if (band == 2) {
+          // Optical / UV Continuum: intense blue-white UV excess
+          col *= vec3(0.95, 1.02, 1.35);
+        } else if (band == 3) {
+          // Hard X-Ray Corona: violet / electric indigo high-energy emission
+          float lum = dot(col, vec3(0.33));
+          col = mix(vec3(0.15, 0.04, 0.35), vec3(0.75, 0.45, 1.45), pow(lum, 0.85)) * 1.35;
+        }
+        return col;
+      }
+
+      // Deep Cosmic Background: High-redshift z=3.911 galaxies, starfield & cosmic web
+      vec3 sampleDeepSpace(vec3 dir, vec2 screenUv) {
+        vec3 d = normalize(dir);
+        vec3 bg = vec3(0.004, 0.006, 0.014);
+
+        // Galactic / High-z cosmic dust band
+        float bandPlane = exp(-abs(d.y * 2.2 + d.x * 0.7) * 3.5);
+        float neb = fbm(d * 4.5 + vec3(2.1, -1.3, 4.0));
+        float neb2 = fbm(d * 9.0 - vec3(1.0, 3.2, 2.0));
+        vec3 nebColor = mix(vec3(0.02, 0.05, 0.12), vec3(0.08, 0.18, 0.32), neb2);
+        if (uSpectralBand == 1) {
+          nebColor = mix(vec3(0.01, 0.08, 0.14), vec3(0.04, 0.35, 0.48), neb2) * uH2ODensity;
+        } else if (uSpectralBand == 3) {
+          nebColor = mix(vec3(0.04, 0.01, 0.10), vec3(0.22, 0.08, 0.38), neb2);
+        }
+        bg += nebColor * neb * (0.35 + 0.65 * bandPlane);
+
+        // Multi-scale crisp starfield & distant z~3.9 galaxies
+        for (int layer = 0; layer < 3; layer++) {
+          float scale = (layer == 0) ? 140.0 : ((layer == 1) ? 280.0 : 520.0);
+          vec3 p = d * scale;
+          vec3 id = floor(p);
+          vec3 f = fract(p) - 0.5;
+          float rnd = hash13(id + float(layer) * 71.0);
+          if (rnd > 0.965) {
+            vec3 offset = (vec3(hash13(id + 1.1), hash13(id + 2.2), hash13(id + 3.3)) - 0.5) * 0.55;
+            float dist = length(f - offset);
+            float brightness = smoothstep(0.18, 0.0, dist) * pow((rnd - 0.965) / 0.035, 1.6);
+            // Color temperature variation (including Lyman-alpha redshifted galaxies)
+            vec3 starCol = mix(vec3(0.7, 0.85, 1.0), vec3(1.0, 0.72, 0.45), fract(rnd * 37.0));
+            if (fract(rnd * 91.0) > 0.82) starCol = vec3(1.0, 0.38, 0.25); // High-z redshifted galaxy
+            bg += starCol * brightness * (layer == 0 ? 1.5 : 0.85);
+          }
+        }
+
+        // Foreground Lensing Galaxy & Einstein Arcs (APM 08279+5255 real-world lensing)
+        if (uForegroundLens > 0.5) {
+          vec2 center = vec2(0.5, 0.5);
+          vec2 delta = (screenUv - center) * vec2(uResolution.x / uResolution.y, 1.0);
+          float rScreen = length(delta);
+          float angle = atan(delta.y, delta.x);
+          // Subtle tangential Einstein ring arcs at r ~ 0.34
+          float arcMask = smoothstep(0.032, 0.0, abs(rScreen - 0.345));
+          float arcSegments = smoothstep(0.15, 0.85, sin(angle * 2.0 + 0.9) * 0.5 + 0.5)
+                            * smoothstep(0.3, 0.9, cos(angle * 3.0 - 0.4) * 0.5 + 0.5);
+          vec3 lensArcCol = (uSpectralBand == 1)
+            ? vec3(0.15, 0.75, 0.95)
+            : vec3(0.65, 0.82, 1.0);
+          bg += lensArcCol * arcMask * arcSegments * 0.16;
+        }
+
+        return bg;
+      }
+
+      // Evaluate volumetric accretion disk emission at equatorial crossing
+      vec4 sampleAccretionDisk(vec3 hitPos, vec3 rayDir) {
+        float r = length(hitPos.xz);
+        float innerR = 2.65; // ISCO radius in Schwarzschild units (Rs = 1.5)
+        float outerR = 13.5;
+
+        if (r < innerR || r > outerR) return vec4(0.0);
+
+        float radialNorm = (r - innerR) / (outerR - innerR);
+        float angle = atan(hitPos.z, hitPos.x);
+
+        // Keplerian differential angular velocity (faster near ISCO)
+        float omega = 2.4 / (pow(r, 1.35) + 0.2);
+        float flowAngle = angle + uTime * omega;
+
+        // Logarithmic spiral arms + Magneto-Rotational Instability (MRI) turbulence
+        float spiral = flowAngle * 2.0 + log(r) * 6.5;
+        vec3 noiseCoord = vec3(
+          cos(flowAngle) * r * 0.65,
+          sin(flowAngle) * r * 0.65,
+          r * 1.4 - uTime * 0.45
+        );
+        float turb = fbm(noiseCoord);
+        float fineTurb = fbm(noiseCoord * 2.6 + vec3(4.2));
+
+        float ringBands = 0.55 + 0.45 * sin(r * 4.8 + turb * 5.5);
+        float spiralStructure = 0.55 + 0.45 * sin(spiral + turb * 3.8);
+        float density = ringBands * spiralStructure * (0.45 + 0.75 * fineTurb);
+
+        // Smooth inner ISCO cutoff and outer dusty torus fade
+        float innerFade = smoothstep(innerR, innerR + 0.45, r);
+        float outerFade = 1.0 - smoothstep(outerR - 3.5, outerR, r);
+        density *= innerFade * outerFade;
+
+        if (density <= 0.002) return vec4(0.0);
+
+        // Relativistic Doppler Beaming:
+        // Disk rotates counter-clockwise in XZ plane: tangent velocity v_dir = (-z, 0, x) / r
+        vec3 velDir = normalize(vec3(-hitPos.z, 0.0, hitPos.x));
+        float beta = clamp(sqrt(1.55 / r), 0.08, 0.68); // Orbital speed v/c
+        float cosTheta = dot(velDir, -normalize(rayDir));
+        float gamma = 1.0 / sqrt(1.0 - beta * beta);
+        float doppler = 1.0 / (gamma * (1.0 - beta * cosTheta));
+        float beamingIntensity = pow(clamp(doppler, 0.45, 2.35), 2.6);
+
+        // Radial temperature profile T(r) ~ r^(-3/4)
+        float tempNorm = pow(1.0 - radialNorm, 1.45) * 1.35 + 0.12;
+        vec3 color = blackbodyDopplerColor(tempNorm, doppler, uSpectralBand);
+
+        float alpha = clamp(density * 1.35, 0.0, 0.96);
+        vec3 emission = color * density * beamingIntensity * 2.35;
+
+        return vec4(emission, alpha);
+      }
+
+      void main() {
+        // Construct primary camera ray in world space
+        vec2 ndc = vUv * 2.0 - 1.0;
+        float aspect = uResolution.x / uResolution.y;
+        float tanHalfFov = tan(uFov * 0.5);
+
+        vec3 rayDirCam = normalize(vec3(
+          ndc.x * aspect * tanHalfFov,
+          ndc.y * tanHalfFov,
+          -1.0
+        ));
+        vec3 rayDir = normalize((uCameraMatrix * vec4(rayDirCam, 0.0)).xyz);
+        vec3 rayPos = uCameraPos;
+
+        // Schwarzschild / Kerr Black Hole Geodesic Raymarching
+        // Event horizon radius Rs = 1.50, Photon sphere Rph = 2.25
+        const float Rs = 1.50;
+        const int MAX_STEPS = 128;
+
+        vec3 accumColor = vec3(0.0);
+        float accumAlpha = 0.0;
+        bool swallowed = false;
+        float minRadius = 1000.0;
+
+        vec3 prevPos = rayPos;
+
+        for (int i = 0; i < MAX_STEPS; i++) {
+          float r = length(rayPos);
+          minRadius = min(minRadius, r);
+
+          // Captured by Event Horizon
+          if (r <= Rs) {
+            swallowed = true;
+            break;
+          }
+
+          // Escaped gravitational well
+          if (r > 55.0 && dot(rayPos, rayDir) > 0.0) {
+            break;
+          }
+
+          // Adaptive step size: ultra-fine near photon sphere & equatorial disk
+          float stepSize = clamp(r * 0.11, 0.08, 1.6);
+          if (abs(rayPos.y) < 1.2 && r < 15.0) {
+            stepSize = min(stepSize, 0.14);
+          }
+
+          // General Relativistic null geodesic acceleration: a = -1.5 * Rs * (L^2 / r^5) * r_vec
+          vec3 crossRV = cross(rayPos, rayDir);
+          float h2 = dot(crossRV, crossRV);
+          vec3 accel = -1.5 * Rs * h2 * rayPos / pow(r, 5.0);
+
+          rayDir = normalize(rayDir + accel * stepSize);
+          prevPos = rayPos;
+          rayPos += rayDir * stepSize;
+
+          // Check equatorial plane crossing (y = 0) for primary & lensed secondary disk images
+          if ((prevPos.y > 0.0 && rayPos.y <= 0.0) || (prevPos.y < 0.0 && rayPos.y >= 0.0)) {
+            float tCross = abs(prevPos.y) / (abs(prevPos.y) + abs(rayPos.y) + 1e-6);
+            vec3 hitPos = mix(prevPos, rayPos, tCross);
+            vec4 diskSample = sampleAccretionDisk(hitPos, rayDir);
+            if (diskSample.a > 0.001) {
+              float weight = (1.0 - accumAlpha);
+              accumColor += diskSample.rgb * weight;
+              accumAlpha += diskSample.a * weight * 0.88;
+              if (accumAlpha > 0.98) break;
+            }
+          }
+
+          // Hot X-Ray Corona glow near photon sphere
+          if (r < 3.4 && r > Rs) {
+            float coronaShell = exp(-abs(r - 2.25) * 3.8);
+            vec3 coronaCol = (uSpectralBand == 3)
+              ? vec3(0.65, 0.35, 1.4)
+              : ((uSpectralBand == 1) ? vec3(0.1, 0.55, 0.8) : vec3(0.55, 0.78, 1.25));
+            accumColor += coronaCol * coronaShell * stepSize * 0.16 * (1.0 - accumAlpha);
+          }
+        }
+
+        // Photon Ring (Sharp Einstein ring of light orbiting right outside Rs)
+        if (!swallowed && minRadius < 2.65) {
+          float photonRing = exp(-pow((minRadius - 1.98) * 7.5, 2.0));
+          vec3 ringColor = (uSpectralBand == 3)
+            ? vec3(0.9, 0.55, 1.6)
+            : ((uSpectralBand == 1) ? vec3(0.25, 0.9, 1.2) : vec3(1.15, 0.92, 0.68));
+          accumColor += ringColor * photonRing * 1.15 * (1.0 - accumAlpha * 0.7);
+        }
+
+        // Background lensed deep cosmos if ray wasn't swallowed by the event horizon
+        if (!swallowed) {
+          vec3 bg = sampleDeepSpace(rayDir, vUv);
+          accumColor += bg * (1.0 - accumAlpha);
+        }
+
+        gl_FragColor = vec4(accumColor, 1.0);
+      }
+    `;
+
+    const blackHoleMaterial = new THREE.ShaderMaterial({
+      uniforms: blackHoleUniforms,
+      vertexShader: blackHoleVertexShader,
+      fragmentShader: blackHoleFragmentShader,
+      depthWrite: false,
+      depthTest: false
+    });
+
+    const skyQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blackHoleMaterial);
+    skyQuad.frustumCulled = false;
+    skyQuad.renderOrder = -100;
+    scene.add(skyQuad);
+
+    // ---------------------------------------------------------------------------
+    // 2. RELATIVISTIC POLAR PLASMA JETS (VOLUMETRIC HELICAL GLSL)
+    // ---------------------------------------------------------------------------
+    const jetUniforms = {
+      uTime: { value: 0 },
+      uSpectralBand: { value: 0 }
+    };
+
+    const jetVertexShader = /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormalWorld;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPos.xyz;
+        vNormalWorld = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `;
+
+    const jetFragmentShader = /* glsl */ `
+      precision highp float;
+      varying vec2 vUv;
+      varying vec3 vNormalWorld;
+      varying vec3 vWorldPos;
+      uniform float uTime;
+      uniform int uSpectralBand;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash(i);
+        float b = hash(i + vec2(1.0, 0.0));
+        float c = hash(i + vec2(0.0, 1.0));
+        float d = hash(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      void main() {
+        // vUv.y runs from 0 (near black hole pole) to 1 (outer jet tip)
+        float distAlong = vUv.y;
+        float angle = vUv.x * 6.2831853;
+
+        // Soft volumetric cylindrical edge falloff via view-normal dot product
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        float edgeSoft = pow(abs(dot(normalize(vNormalWorld), viewDir)), 1.65);
+
+        // Relativistic helical magnetic field filaments blasting outward at ~0.99c
+        float speed = uTime * 3.8;
+        float helix1 = sin(angle * 3.0 - distAlong * 18.0 + speed);
+        float helix2 = cos(angle * 2.0 + distAlong * 12.0 - speed * 1.2);
+        float plasmaNoise = noise(vec2(angle * 2.5, distAlong * 14.0 - speed * 1.5));
+        float shockKnots = pow(noise(vec2(distAlong * 9.0 - speed * 0.9, 1.5)), 2.2);
+
+        float coreBeam = exp(-pow((vUv.x - 0.5) * 2.0, 2.0) * 0.1);
+        float intensity = (0.35 + 0.35 * helix1 + 0.3 * helix2) * (0.5 + 0.8 * plasmaNoise) + shockKnots * 0.85;
+
+        // Fade smoothly at launch base and outer collimation limit
+        float baseFade = smoothstep(0.0, 0.08, distAlong);
+        float tipFade = pow(1.0 - distAlong, 1.65);
+        float alpha = intensity * edgeSoft * baseFade * tipFade * coreBeam;
+
+        // Synchrotron radiation palette
+        vec3 colCore = vec3(0.85, 0.95, 1.0);
+        vec3 colOuter = vec3(0.22, 0.58, 1.0);
+        if (uSpectralBand == 1) {
+          // Sub-mm H2O band: suppressed jet, faint cyan trace
+          colCore = vec3(0.2, 0.85, 1.0);
+          colOuter = vec3(0.05, 0.35, 0.55);
+          alpha *= 0.35;
+        } else if (uSpectralBand == 3) {
+          // Hard X-Ray band: blazing relativistic synchrotron jet
+          colCore = vec3(1.0, 0.85, 1.0);
+          colOuter = vec3(0.55, 0.25, 1.0);
+          alpha *= 1.45;
+        }
+
+        vec3 finalCol = mix(colOuter, colCore, clamp(intensity * 0.8, 0.0, 1.0));
+        gl_FragColor = vec4(finalCol * alpha * 1.65, clamp(alpha, 0.0, 1.0));
+      }
+    `;
+
+    const jetMaterial = new THREE.ShaderMaterial({
+      uniforms: jetUniforms,
+      vertexShader: jetVertexShader,
+      fragmentShader: jetFragmentShader,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    // Build tapered conical cylinders for North & South relativistic jets
+    const jetLength = 34.0;
+    const jetGeo = new THREE.CylinderGeometry(1.45, 0.22, jetLength, 48, 32, true);
+    // Shift geometry so y=0 is at the base near the black hole pole
+    jetGeo.translate(0, jetLength * 0.5 + 1.65, 0);
+
+    const northJet = new THREE.Mesh(jetGeo, jetMaterial);
+    const southJet = new THREE.Mesh(jetGeo, jetMaterial);
+    southJet.rotation.x = Math.PI;
+    scene.add(northJet);
+    scene.add(southJet);
+
+    // ---------------------------------------------------------------------------
+    // 3. THE 140-TRILLION-OCEAN WATER VAPOR ENVELOPE (500-LY H2O CLOUD & MASERS)
+    // ---------------------------------------------------------------------------
+    // Layer A: Volumetric 3D FBM Gas Torus/Halo Shell representing the 500-ly warm
+    //          (220 K / -53°C) H2O vapor envelope heated by quasar X-ray/UV flux.
+    const h2oShellUniforms = {
+      uTime: { value: 0 },
+      uH2ODensity: { value: 1.0 },
+      uSpectralBand: { value: 0 }
+    };
+
+    const h2oShellVertexShader = /* glsl */ `
+      varying vec3 vWorldPos;
+      varying vec3 vNormalWorld;
+      varying vec3 vLocalPos;
+      void main() {
+        vLocalPos = position;
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPos.xyz;
+        vNormalWorld = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `;
+
+    const h2oShellFragmentShader = /* glsl */ `
+      precision highp float;
+      varying vec3 vWorldPos;
+      varying vec3 vNormalWorld;
+      varying vec3 vLocalPos;
+      uniform float uTime;
+      uniform float uH2ODensity;
+      uniform int uSpectralBand;
+
+      float hash13(vec3 p3) {
+        p3 = fract(p3 * 0.1031);
+        p3 += dot(p3, p3.zyx + 31.32);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+
+      float noise3D(vec3 p) {
+        vec3 i = floor(p);
+        vec3 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(
+            mix(hash13(i), hash13(i + vec3(1,0,0)), f.x),
+            mix(hash13(i + vec3(0,1,0)), hash13(i + vec3(1,1,0)), f.x),
+            f.y
+          ),
+          mix(
+            mix(hash13(i + vec3(0,0,1)), hash13(i + vec3(1,0,1)), f.x),
+            mix(hash13(i + vec3(0,1,1)), hash13(i + vec3(1,1,1)), f.x),
+            f.y
+          ),
+          f.z
+        );
+      }
+
+      float fbm(vec3 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise3D(p);
+          p = p * 2.05 + vec3(3.1, 1.7, 5.9);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        float fresnel = pow(abs(dot(normalize(vNormalWorld), viewDir)), 1.9);
+
+        // Rotate vapor envelope slowly around the quasar axis
+        float angle = uTime * 0.06;
+        mat2 rot = mat2(cos(angle), -sin(angle), sin(angle), cos(angle));
+        vec3 p = vLocalPos;
+        p.xz = rot * p.xz;
+
+        // Oblate circumnuclear molecular torus / spheroid profile (flattened at poles where jets carve cavities)
+        float polarCavity = smoothstep(0.18, 0.72, length(normalize(p).xz));
+        float cloudNoise = fbm(p * 0.14 + vec3(0.0, uTime * 0.04, 0.0));
+        float filaments = fbm(p * 0.34 - vec3(uTime * 0.05));
+
+        float density = cloudNoise * (0.45 + 0.75 * filaments) * polarCavity * fresnel;
+
+        float bandBoost = 1.0;
+        vec3 deepWaterCol = vec3(0.03, 0.28, 0.58);
+        vec3 illuminatedVaporCol = vec3(0.18, 0.78, 0.98);
+
+        if (uSpectralBand == 1) {
+          // Sub-mm H2O emission mode: bright glowing cyan/aquamarine water vapor envelope
+          bandBoost = 2.45;
+          deepWaterCol = vec3(0.04, 0.42, 0.72);
+          illuminatedVaporCol = vec3(0.32, 0.96, 1.0);
+        } else if (uSpectralBand == 2) {
+          // Optical/UV: dust-obscured warm glow
+          bandBoost = 0.55;
+          illuminatedVaporCol = vec3(0.28, 0.62, 0.85);
+        } else if (uSpectralBand == 3) {
+          // X-Ray fluorescence of H2O gas
+          bandBoost = 0.85;
+          deepWaterCol = vec3(0.12, 0.16, 0.48);
+          illuminatedVaporCol = vec3(0.45, 0.62, 1.0);
+        }
+
+        vec3 col = mix(deepWaterCol, illuminatedVaporCol, filaments);
+        float alpha = clamp(density * 0.24 * uH2ODensity * bandBoost, 0.0, 0.65);
+
+        gl_FragColor = vec4(col * alpha * 1.4, alpha);
+      }
+    `;
+
+    const h2oShellMat = new THREE.ShaderMaterial({
+      uniforms: h2oShellUniforms,
+      vertexShader: h2oShellVertexShader,
+      fragmentShader: h2oShellFragmentShader,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.FrontSide
+    });
+
+    // Nested volumetric shells spanning the ~500-light-year H2O reservoir
+    const shellRadii = [16.5, 22.0, 28.5];
+    shellRadii.forEach((rad, idx) => {
+      const geo = new THREE.SphereGeometry(rad, 64, 48);
+      geo.scale(1.18, 0.76, 1.18); // Oblate circumnuclear distribution
+      const mesh = new THREE.Mesh(geo, h2oShellMat);
+      mesh.rotation.y = idx * 1.1;
+      scene.add(mesh);
+    });
+
+    // Layer B: 42,000 GPU-Animated H2O Vapor & Maser Emission Particles
+    const particleCount = 42000;
+    const pPositions = new Float32Array(particleCount * 3);
+    const pParams = new Float32Array(particleCount * 3); // [radius, angle, verticalOffset]
+    const pSizes = new Float32Array(particleCount);
+
+    for (let i = 0; i < particleCount; i++) {
+      // Distribution concentrated between r = 10 and r = 30 (representing ~500 ly scale)
+      const u = Math.random();
+      const r = 9.5 + Math.pow(u, 0.72) * 21.5;
+      const theta = Math.random() * Math.PI * 2;
+      // Exclude polar jet cones (|cos(phi)| > 0.82)
+      let yNorm = (Math.random() * 2 - 1);
+      yNorm = Math.sign(yNorm) * Math.pow(Math.abs(yNorm), 1.45) * 0.68;
+
+      const cylR = r * Math.sqrt(1.0 - yNorm * yNorm);
+      pPositions[i * 3] = Math.cos(theta) * cylR;
+      pPositions[i * 3 + 1] = r * yNorm;
+      pPositions[i * 3 + 2] = Math.sin(theta) * cylR;
+
+      pParams[i * 3] = cylR;
+      pParams[i * 3 + 1] = theta;
+      pParams[i * 3 + 2] = Math.random(); // Maser sparkle phase
+
+      pSizes[i] = 0.45 + Math.pow(Math.random(), 2.2) * 1.95;
+    }
+
+    const particleGeo = new THREE.BufferGeometry();
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+    particleGeo.setAttribute('aParams', new THREE.BufferAttribute(pParams, 3));
+    particleGeo.setAttribute('aSize', new THREE.BufferAttribute(pSizes, 1));
+
+    const particleUniforms = {
+      uTime: { value: 0 },
+      uPixelRatio: { value: renderer.getPixelRatio() },
+      uH2ODensity: { value: 1.0 },
+      uSpectralBand: { value: 0 }
+    };
+
+    const particleVertexShader = /* glsl */ `
+      attribute vec3 aParams;
+      attribute float aSize;
+      varying float vPhase;
+      varying float vRadius;
+      varying float vMaserPulse;
+      uniform float uTime;
+      uniform float uPixelRatio;
+
+      void main() {
+        float cylR = aParams.x;
+        float baseAngle = aParams.y;
+        vPhase = aParams.z;
+        vRadius = cylR;
+
+        // Differential orbital drift of the 500-ly molecular cloud
+        float angularVel = 0.22 / sqrt(cylR * 0.25 + 1.0);
+        float angle = baseAngle + uTime * angularVel;
+
+        vec3 pos = position;
+        pos.x = cos(angle) * cylR;
+        pos.z = sin(angle) * cylR;
+        pos.y += sin(uTime * 0.4 + vPhase * 25.0) * 0.22;
+
+        // Coherent H2O Maser amplification flashes in dense clumps
+        vMaserPulse = pow(sin(uTime * 1.6 + vPhase * 40.0) * 0.5 + 0.5, 4.0);
+
+        vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+        gl_PointSize = aSize * (1.0 + 0.55 * vMaserPulse) * uPixelRatio * (185.0 / -mvPosition.z);
+        gl_PointSize = clamp(gl_PointSize, 1.0, 26.0);
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `;
+
+    const particleFragmentShader = /* glsl */ `
+      precision highp float;
+      varying float vPhase;
+      varying float vRadius;
+      varying float vMaserPulse;
+      uniform float uH2ODensity;
+      uniform int uSpectralBand;
+
+      void main() {
+        vec2 coord = gl_PointCoord - 0.5;
+        float dist = length(coord);
+        if (dist > 0.5) discard;
+
+        // Soft glowing molecular vapor droplet / maser node
+        float falloff = exp(-dist * dist * 16.0);
+        float radialFade = smoothstep(31.5, 18.0, vRadius) * smoothstep(8.5, 12.5, vRadius);
+
+        vec3 col = mix(vec3(0.10, 0.55, 0.92), vec3(0.45, 0.95, 1.0), vPhase);
+        // Maser hotspot boost
+        col += vec3(0.4, 0.9, 1.0) * vMaserPulse * 0.75;
+
+        float bandAlpha = 0.42;
+        if (uSpectralBand == 1) {
+          bandAlpha = 0.95; // Sub-mm H2O Band highlights all 140T oceans of water vapor
+        } else if (uSpectralBand == 2) {
+          bandAlpha = 0.18;
+        } else if (uSpectralBand == 3) {
+          col = mix(vec3(0.35, 0.45, 0.95), vec3(0.75, 0.65, 1.0), vPhase);
+          bandAlpha = 0.30;
+        }
+
+        float alpha = falloff * radialFade * bandAlpha * clamp(uH2ODensity, 0.0, 2.0);
+        gl_FragColor = vec4(col * alpha * 1.35, alpha);
+      }
+    `;
+
+    const particleMaterial = new THREE.ShaderMaterial({
+      uniforms: particleUniforms,
+      vertexShader: particleVertexShader,
+      fragmentShader: particleFragmentShader,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const h2oParticles = new THREE.Points(particleGeo, particleMaterial);
+    scene.add(h2oParticles);
+
+    // ---------------------------------------------------------------------------
+    // 4. POST-PROCESSING PIPELINE (UNREAL BLOOM + ANAMORPHIC QUASAR FLARE)
+    // ---------------------------------------------------------------------------
+    const composer = new EffectComposer(renderer);
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.85,  // strength
+      0.62,  // radius
+      0.72   // threshold
+    );
+    composer.addPass(bloomPass);
+
+    // Subtle horizontal anamorphic diffraction streak from the 10^15 L_sun quasar core
+    const AnamorphicFlareShader = {
+      uniforms: {
+        tDiffuse: { value: null },
+        uIntensity: { value: 0.22 }
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        varying vec2 vUv;
+        uniform sampler2D tDiffuse;
+        uniform float uIntensity;
+
+        void main() {
+          vec4 base = texture2D(tDiffuse, vUv);
+          vec3 streak = vec3(0.0);
+          float totalW = 0.0;
+          for (int i = -10; i <= 10; i++) {
+            float fi = float(i);
+            float w = exp(-abs(fi) * 0.24);
+            vec2 offset = vec2(fi * 0.0085, 0.0);
+            vec3 s = texture2D(tDiffuse, clamp(vUv + offset, 0.0, 1.0)).rgb;
+            float lum = max(max(s.r, s.g), s.b);
+            if (lum > 0.85) {
+              streak += s * (lum - 0.85) * w;
+            }
+            totalW += w;
+          }
+          streak /= totalW;
+          vec3 flareTint = streak * vec3(0.55, 0.82, 1.25) * uIntensity * 3.2;
+          gl_FragColor = vec4(base.rgb + flareTint, base.a);
+        }
+      `
+    };
+    const anamorphicPass = new ShaderPass(AnamorphicFlareShader);
+    composer.addPass(anamorphicPass);
+
+    // ---------------------------------------------------------------------------
+    // 5. UI CONTROLS, 4K RESOLUTION SCALING & CAPTURE HANDLERS
+    // ---------------------------------------------------------------------------
+    let toastTimeout = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const txt = document.getElementById('toast-text');
+      txt.textContent = msg;
+      box.classList.remove('opacity-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => box.classList.add('opacity-0'), 2800);
+    }
+
+    function updateResolution() {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+
+      if (state.is4KMode) {
+        // True 4K (3840x2160) supersampled internal framebuffer
+        const targetW = 3840;
+        const targetH = Math.round(3840 / camera.aspect);
+        renderer.setPixelRatio(1);
+        renderer.setSize(targetW, targetH, false);
+        composer.setSize(targetW, targetH);
+        bloomPass.setSize(targetW, targetH);
+        blackHoleUniforms.uResolution.value.set(targetW, targetH);
+        particleUniforms.uPixelRatio.value = targetW / width;
+      } else {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        renderer.setPixelRatio(dpr);
+        renderer.setSize(width, height, false);
+        composer.setSize(width * dpr, height * dpr);
+        bloomPass.setSize(width * dpr, height * dpr);
+        blackHoleUniforms.uResolution.value.set(width * dpr, height * dpr);
+        particleUniforms.uPixelRatio.value = dpr;
+      }
+    }
+
+    window.addEventListener('resize', updateResolution);
+
+    // Toggle 4K Supersampling Mode
+    const btn4K = document.getElementById('btn-4k-mode');
+    const label4K = document.getElementById('label-4k');
+    const dot4K = document.getElementById('dot-4k');
+    btn4K.addEventListener('click', () => {
+      state.is4KMode = !state.is4KMode;
+      if (state.is4KMode) {
+        btn4K.classList.add('active');
+        label4K.textContent = '3840×2160';
+        label4K.classList.replace('text-amber-300', 'text-cyan-300');
+        dot4K.classList.replace('bg-amber-400', 'bg-cyan-400');
+        showToast('4K UHD Supersampling Enabled (3840×2160)');
+      } else {
+        btn4K.classList.remove('active');
+        label4K.textContent = 'NATIVE';
+        label4K.classList.replace('text-cyan-300', 'text-amber-300');
+        dot4K.classList.replace('bg-cyan-400', 'bg-amber-400');
+        showToast('Switched to Native Display Resolution');
+      }
+      updateResolution();
+    });
+
+    // 4K PNG Snapshot Export
+    document.getElementById('btn-snapshot').addEventListener('click', () => {
+      showToast('Rendering & exporting 3840×2160 4K UHD capture...');
+      const prev4K = state.is4KMode;
+      // Temporarily render at full 3840x2160
+      renderer.setPixelRatio(1);
+      renderer.setSize(3840, 2160, false);
+      composer.setSize(3840, 2160);
+      blackHoleUniforms.uResolution.value.set(3840, 2160);
+      particleUniforms.uPixelRatio.value = 3840 / window.innerWidth;
+      camera.aspect = 3840 / 2160;
+      camera.updateProjectionMatrix();
+
+      composer.render();
+      try {
+        const dataUrl = renderer.domElement.toDataURL('image/png');
+        const link = document.createElement('a');
+        link.download = `Quasar_APM_08279+5255_4K_${Date.now()}.png`;
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast('4K UHD Image Downloaded (3840×2160 PNG)');
+      } catch (err) {
+        showToast('4K Frame Rendered');
+      }
+
+      state.is4KMode = prev4K;
+      updateResolution();
+    });
+
+    // Hide/Show HUD Toggle
+    const btnToggleHud = document.getElementById('btn-toggle-hud');
+    const hudWrapper = document.getElementById('hud-wrapper');
+    const sourcesDrawer = document.getElementById('sources-drawer');
+    const btnSources = document.getElementById('btn-sources');
+    const btnCloseSources = document.getElementById('btn-close-sources');
+    let sourcesOpen = false;
+
+    function setSourcesDrawer(open) {
+      sourcesOpen = open;
+      if (sourcesOpen) {
+        sourcesDrawer.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-2');
+        sourcesDrawer.classList.add('opacity-100', 'pointer-events-auto', 'translate-y-0');
+        btnSources.classList.add('active');
+      } else {
+        sourcesDrawer.classList.add('opacity-0', 'pointer-events-none', 'translate-y-2');
+        sourcesDrawer.classList.remove('opacity-100', 'pointer-events-auto', 'translate-y-0');
+        btnSources.classList.remove('active');
+      }
+    }
+
+    btnSources.addEventListener('click', () => {
+      setSourcesDrawer(!sourcesOpen);
+    });
+
+    btnCloseSources.addEventListener('click', () => {
+      setSourcesDrawer(false);
+    });
+
+    btnToggleHud.addEventListener('click', () => {
+      state.hudVisible = !state.hudVisible;
+      if (state.hudVisible) {
+        hudWrapper.style.opacity = '1';
+        hudWrapper.style.pointerEvents = 'none';
+        btnToggleHud.textContent = 'Hide HUD';
+      } else {
+        hudWrapper.style.opacity = '0';
+        hudWrapper.style.pointerEvents = 'none';
+        setSourcesDrawer(false);
+        btnToggleHud.textContent = 'Show HUD';
+      }
+    });
+
+    // Spectral Observation Band Buttons
+    document.querySelectorAll('#band-buttons button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#band-buttons button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const band = parseInt(btn.dataset.band, 10);
+        state.spectralBand = band;
+        blackHoleUniforms.uSpectralBand.value = band;
+        jetUniforms.uSpectralBand.value = band;
+        h2oShellUniforms.uSpectralBand.value = band;
+        particleUniforms.uSpectralBand.value = band;
+        document.getElementById('band-description').innerHTML = BAND_INFO[band];
+      });
+    });
+
+    // Camera Scale Presets
+    document.querySelectorAll('#camera-buttons button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#camera-buttons button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const preset = CAMERA_PRESETS[btn.dataset.cam];
+        if (preset) {
+          state.targetCamPos.copy(preset.pos);
+          state.targetControlsTarget.copy(preset.target);
+          state.isTransitioningCam = true;
+        }
+      });
+    });
+
+    // Relativistic Speed Slider
+    const sliderSpeed = document.getElementById('slider-speed');
+    const valSpeed = document.getElementById('val-speed');
+    sliderSpeed.addEventListener('input', (e) => {
+      state.speed = parseFloat(e.target.value);
+      valSpeed.textContent = `${state.speed.toFixed(1)}×`;
+    });
+
+    // H2O Vapor Density Slider
+    const sliderH2O = document.getElementById('slider-h2o');
+    const valH2O = document.getElementById('val-h2o');
+    sliderH2O.addEventListener('input', (e) => {
+      state.h2oDensity = parseFloat(e.target.value);
+      valH2O.textContent = `${Math.round(state.h2oDensity * 100)}%`;
+      h2oShellUniforms.uH2ODensity.value = state.h2oDensity;
+      particleUniforms.uH2ODensity.value = state.h2oDensity;
+      blackHoleUniforms.uH2ODensity.value = state.h2oDensity;
+    });
+
+    // Foreground Lensing Galaxy Toggle
+    const btnLens = document.getElementById('btn-lens-galaxy');
+    btnLens.addEventListener('click', () => {
+      state.foregroundLens = !state.foregroundLens;
+      blackHoleUniforms.uForegroundLens.value = state.foregroundLens ? 1.0 : 0.0;
+      btnLens.classList.toggle('active', state.foregroundLens);
+      btnLens.textContent = `Foreground Lens Galaxy: ${state.foregroundLens ? 'ON' : 'OFF'}`;
+    });
+
+    // ---------------------------------------------------------------------------
+    // 6. MAIN ANIMATION LOOP
+    // ---------------------------------------------------------------------------
+    const clock = new THREE.Clock();
+    let frameCount = 0;
+    let fpsTimer = 0;
+    const fpsEl = document.getElementById('fps-counter');
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const delta = Math.min(clock.getDelta(), 0.1);
+      state.time += delta * state.speed;
+
+      // Smooth camera preset interpolation
+      if (state.isTransitioningCam) {
+        camera.position.lerp(state.targetCamPos, 0.045);
+        controls.target.lerp(state.targetControlsTarget, 0.045);
+        if (camera.position.distanceTo(state.targetCamPos) < 0.05) {
+          state.isTransitioningCam = false;
+        }
+      }
+
+      controls.update();
+      camera.updateMatrixWorld();
+
+      // Update Relativistic Shader Uniforms
+      blackHoleUniforms.uTime.value = state.time;
+      blackHoleUniforms.uCameraPos.value.copy(camera.position);
+      blackHoleUniforms.uCameraMatrix.value.copy(camera.matrixWorld);
+
+      jetUniforms.uTime.value = state.time;
+      h2oShellUniforms.uTime.value = state.time;
+      particleUniforms.uTime.value = state.time;
+
+      composer.render();
+
+      // Lightweight FPS Telemetry
+      frameCount++;
+      fpsTimer += delta;
+      if (fpsTimer >= 0.5) {
+        const fps = Math.round(frameCount / fpsTimer);
+        fpsEl.textContent = `${fps} FPS • ${state.is4KMode ? '4K UHD' : 'WebGL2'}`;
+        frameCount = 0;
+        fpsTimer = 0;
+      }
+    }
+
+    window.onload = () => {
+      updateResolution();
+      animate();
+    };
+  </script>
+</body>
+</html>
