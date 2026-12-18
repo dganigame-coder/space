@@ -1,0 +1,1746 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Beyond the Observable Universe — 4K WebGL/GLSL Cosmic Simulator</title>
+    <!-- Tailwind CSS for sleek glassmorphism HUD -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter & JetBrains Mono Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #020308;
+            color: #f8fafc;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+        canvas:active {
+            cursor: grabbing;
+        }
+        /* Glassmorphism panels */
+        .glass-panel {
+            background: rgba(6, 10, 22, 0.58);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+        /* Custom Range Sliders */
+        input[type="range"].cosmic-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            background: rgba(148, 163, 184, 0.22);
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"].cosmic-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #e0f2fe;
+            border: 2px solid #38bdf8;
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.85);
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        input[type="range"].cosmic-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.18);
+            box-shadow: 0 0 22px rgba(56, 189, 248, 1);
+        }
+        input[type="range"].cosmic-slider::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #e0f2fe;
+            border: 2px solid #38bdf8;
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.85);
+            cursor: pointer;
+        }
+        /* Cinematic fade in */
+        #fade-overlay {
+            position: fixed;
+            inset: 0;
+            background: #020308;
+            z-index: 50;
+            pointer-events: none;
+            transition: opacity 1.8s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .fade-out {
+            opacity: 0;
+        }
+        /* Subtle pulsing beacon */
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 0.7; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.25); }
+        }
+        .pulse-dot {
+            animation: pulseGlow 2.4s ease-in-out infinite;
+        }
+        /* Smooth collapse transition */
+        #controls-body {
+            transition: max-height 0.35s ease, opacity 0.25s ease;
+            overflow: hidden;
+        }
+        .controls-collapsed {
+            max-height: 0 !important;
+            opacity: 0 !important;
+            margin-top: 0 !important;
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+            pointer-events: none;
+        }
+        /* Custom Scrollbar hide */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Cinematic Load Fade Overlay -->
+    <div id="fade-overlay"></div>
+
+    <!-- Full-Viewport WebGL Container -->
+    <div id="canvas-container"></div>
+
+    <!-- TOP-LEFT: Title & Dynamic Scientific Telemetry HUD -->
+    <header class="fixed top-4 left-4 z-20 max-w-sm w-[calc(100vw-2rem)] sm:w-96 pointer-events-none">
+        <div class="glass-panel rounded-2xl p-4 sm:p-5 pointer-events-auto">
+            <div class="flex items-center justify-between gap-3 mb-2">
+                <div class="flex items-center gap-2">
+                    <span id="regime-dot" class="w-2 h-2 rounded-full bg-sky-400 pulse-dot"></span>
+                    <span id="regime-badge" class="text-[10px] font-mono-tech uppercase tracking-[0.2em] text-sky-300/90">
+                        Observed Cosmology
+                    </span>
+                </div>
+                <span class="text-[10px] font-mono-tech text-slate-400/80">WEBGL2 / GLSL</span>
+            </div>
+
+            <h1 id="region-title" class="text-lg sm:text-xl font-semibold tracking-tight text-white leading-snug">
+                Local Galactic Group
+            </h1>
+            <p id="region-subtitle" class="text-xs text-sky-200/75 mt-0.5 font-medium">
+                Milky Way, Andromeda &amp; Satellite Halos
+            </p>
+
+            <!-- Telemetry Grid -->
+            <div class="grid grid-cols-3 gap-2 mt-3.5 pt-3.5 border-t border-slate-700/40">
+                <div>
+                    <div class="text-[9px] uppercase tracking-wider text-slate-400 font-mono-tech">Scale (ly)</div>
+                    <div id="telemetry-scale" class="text-xs sm:text-sm font-mono-tech font-medium text-white mt-0.5">
+                        2.5 × 10⁶
+                    </div>
+                </div>
+                <div>
+                    <div class="text-[9px] uppercase tracking-wider text-slate-400 font-mono-tech">Redshift (z)</div>
+                    <div id="telemetry-redshift" class="text-xs sm:text-sm font-mono-tech font-medium text-amber-300 mt-0.5">
+                        0.0005
+                    </div>
+                </div>
+                <div>
+                    <div class="text-[9px] uppercase tracking-wider text-slate-400 font-mono-tech">Light Time</div>
+                    <div id="telemetry-time" class="text-xs sm:text-sm font-mono-tech font-medium text-cyan-300 mt-0.5">
+                        2.5 Myr
+                    </div>
+                </div>
+                <div class="pt-1.5 border-t border-slate-700/30">
+                    <div class="text-[9px] uppercase tracking-wider text-slate-400 font-mono-tech">Temp (K)</div>
+                    <div id="telemetry-temp" class="text-xs sm:text-sm font-mono-tech font-medium text-rose-300 mt-0.5">
+                        2.725 K
+                    </div>
+                </div>
+                <div class="col-span-2 pt-1.5 border-t border-slate-700/30">
+                    <div class="text-[9px] uppercase tracking-wider text-slate-400 font-mono-tech">Pressure (Pa)</div>
+                    <div id="telemetry-pressure" class="text-xs sm:text-sm font-mono-tech font-medium text-emerald-300 mt-0.5">
+                        ~1.4 × 10⁻²³ Pa
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- TOP-RIGHT: Theoretical Model / Topology Switcher -->
+    <aside class="fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-64 pointer-events-none hidden sm:block">
+        <div class="glass-panel rounded-2xl p-3.5 pointer-events-auto">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-mono-tech uppercase tracking-[0.18em] text-indigo-300/90">
+                    Beyond-Horizon Theory
+                </span>
+                <span id="theory-indicator" class="w-1.5 h-1.5 rounded-full bg-indigo-400 pulse-dot"></span>
+            </div>
+            <div id="theory-buttons" class="grid grid-cols-1 gap-1.5">
+                <button data-theory="multiverse" class="theory-btn text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-sky-400/50 bg-sky-500/20 text-white transition">
+                    Eternal Inflation / Flat
+                </button>
+                <button data-theory="hypersphere" class="theory-btn text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-slate-700/50 bg-slate-900/40 text-slate-300 hover:bg-slate-800/60 transition">
+                    Closed Hypersphere (S³)
+                </button>
+                <button data-theory="torus" class="theory-btn text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-slate-700/50 bg-slate-900/40 text-slate-300 hover:bg-slate-800/60 transition">
+                    3-Torus Repeating (T³)
+                </button>
+                <button data-theory="hyperbolic" class="theory-btn text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-slate-700/50 bg-slate-900/40 text-slate-300 hover:bg-slate-800/60 transition">
+                    Hyperbolic Saddle (H³)
+                </button>
+                <button data-theory="darkflow" class="theory-btn text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-slate-700/50 bg-slate-900/40 text-slate-300 hover:bg-slate-800/60 transition">
+                    Dark Flow Attractor
+                </button>
+            </div>
+            <p id="theory-note" class="text-[10px] text-slate-400 mt-2 leading-relaxed">
+                Flat infinite cosmic web extending into an eternally inflating multiverse of pocket bubbles.
+            </p>
+        </div>
+    </aside>
+
+    <!-- Subtle Hint Top-Right Mobile / Bottom Info -->
+    <div class="fixed bottom-[106px] right-5 z-10 hidden lg:flex items-center gap-2 text-[10px] font-mono-tech text-slate-400/70 pointer-events-none">
+        <span>WASD / ARROWS: FLY</span>
+        <span>•</span>
+        <span>Q/E: UP/DOWN</span>
+        <span>•</span>
+        <span>DRAG: ORBIT</span>
+        <span>•</span>
+        <span>SCROLL: ZOOM</span>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * BEYOND THE OBSERVABLE UNIVERSE — 3D WebGL / GLSL COSMIC SIMULATOR
+         * ============================================================================
+         * Single-file Three.js + custom GLSL shader architecture featuring:
+         * 1. Galactic Local Group & blackbody-colored spiral galaxies
+         * 2. Volumetric-style 3D Cosmic Web filaments connecting superclusters
+         * 3. Procedural anisotropic Planck-style CMB Horizon Sphere with peel-back
+         * 4. Beyond-Horizon ghostly dark void & unobservable filament extensions
+         * 5. Eternal Inflation Multiverse: iridescent 4D-projected bubble universes
+         * 6. Continuous logarithmic camera scale mapping + Guided Tour + Full HUD
+         */
+
+        // Global State
+        const state = {
+            scaleT: 0.08,          // Target normalized logarithmic scale [0.0 .. 1.0]
+            smoothScaleT: 0.08,    // Smoothly interpolated scale
+            cmbOpacity: 0.85,
+            webIntensity: 1.0,
+            glowIntensity: 1.1,
+            simSpeed: 1.0,
+            autoOrbit: true,
+            highDPI: true,
+            isTouring: true,       // Auto-start Guided Tour through all scales
+            tourDirection: 1,
+            time: 0,
+            // Spherical orbit angles
+            theta: 0.55,
+            phi: 1.18,
+            targetTheta: 0.55,
+            targetPhi: 1.18,
+            isDragging: false,
+            lastPointerX: 0,
+            lastPointerY: 0,
+            pinchDist: 0,
+            zoomVelocity: 0,
+            // Keyboard Free-Fly controls
+            keys: {},
+            // Active Beyond-Horizon theoretical topology
+            activeTheory: 'multiverse'
+        };
+
+        const THEORY_NOTES = {
+            multiverse: "Flat infinite cosmic web extending into an eternally inflating multiverse of pocket bubbles.",
+            hypersphere: "Finite, positively curved 3-sphere (S³): traveling straight eventually loops you back home.",
+            torus: "Finite flat 3-torus (T³): repeating mirror copies of the observable horizon fill space.",
+            hyperbolic: "Infinite negatively curved saddle manifold (H³) where parallel rays diverge exponentially.",
+            darkflow: "Anomalous bulk velocity pulling clusters beyond the horizon toward a super-massive attractor."
+        };
+
+        // Scientific Scale Waypoints & Telemetry Metadata
+        const REGIONS = [
+            {
+                tMin: 0.0, tMax: 0.17,
+                badge: "Observed Cosmology",
+                dotClass: "bg-sky-400",
+                title: "Local Galactic Group",
+                subtitle: "Milky Way, Andromeda (M31) & Satellite Halos",
+                scaleLabel: "10⁶ – 10⁷ ly",
+                desc: "Bound by dark matter halos, the Local Group spans ~10 million light-years. Starlight displays true blackbody temperatures from O/B blue giants to M-type red dwarfs."
+            },
+            {
+                tMin: 0.17, tMax: 0.36,
+                badge: "Observed Cosmology",
+                dotClass: "bg-cyan-400",
+                title: "Laniakea Supercluster",
+                subtitle: "Cosmic Filaments & The Great Attractor",
+                scaleLabel: "5 × 10⁸ ly",
+                desc: "Over 100,000 galaxies flow along vast gravitational rivers toward the Great Attractor, forming luminous filaments bridging immense cosmic voids."
+            },
+            {
+                tMin: 0.36, tMax: 0.56,
+                badge: "Observed Cosmology",
+                dotClass: "bg-blue-400",
+                title: "The Observable Universe",
+                subtitle: "Sloan Great Wall & Hercules–Corona Borealis Web",
+                scaleLabel: "9.3 × 10¹⁰ ly",
+                desc: "On gigaparsec scales the cosmos forms a homogeneous, isotropic sponge-like web of dark matter halos, galaxy clusters, and voids spanning 93 billion light-years."
+            },
+            {
+                tMin: 0.56, tMax: 0.70,
+                badge: "Cosmological Horizon",
+                dotClass: "bg-amber-400",
+                title: "CMB Horizon Shell",
+                subtitle: "Surface of Last Scattering (Recombination)",
+                scaleLabel: "4.6 × 10¹⁰ ly (r)",
+                desc: "380,000 years after the Big Bang, plasma cooled into neutral hydrogen, releasing the Cosmic Microwave Background. Temperature ripples (1 in 10⁵) seeded all galaxies."
+            },
+            {
+                tMin: 0.70, tMax: 0.85,
+                badge: "Speculative Cosmology",
+                dotClass: "bg-indigo-400",
+                title: "Beyond the Particle Horizon",
+                subtitle: "Unobservable Flat / Infinite Space",
+                scaleLabel: "10¹¹ – 10¹³ ly",
+                desc: "Light from this region has not yet had time to reach Earth since the Big Bang. Cosmologists expect the cosmic web to continue seamlessly into the dark beyond."
+            },
+            {
+                tMin: 0.85, tMax: 1.01,
+                badge: "Theoretical Physics",
+                dotClass: "bg-fuchsia-400",
+                title: "Eternal Inflation Multiverse",
+                subtitle: "Quantum Vacuum Foam & Pocket Universes",
+                scaleLabel: "10²⁰+ ly (Bulk)",
+                desc: "In eternal inflation models, spacetime continues expanding exponentially between 'bubble' universes, each crystallizing with potentially distinct physical constants and fields."
+            }
+        ];
+
+        // Core Three.js variables
+        let scene, camera, renderer;
+        let container;
+        let clock = new THREE.Clock();
+
+        // Shader Uniforms shared / updated per frame
+        const uniforms = {
+            uTime: { value: 0 },
+            uScaleT: { value: state.scaleT },
+            uWebIntensity: { value: state.webIntensity },
+            uGlow: { value: state.glowIntensity },
+            uCmbOpacity: { value: state.cmbOpacity },
+            uCameraPos: { value: new THREE.Vector3() }
+        };
+
+        // Scene Groups
+        let localGroupContainer;
+        let cosmicWebPoints;
+        let filamentLines;
+        let extendedWebPoints;
+        let cmbShellMesh;
+        let multiverseGroup;
+        let vacuumFoamPoints;
+        let lensingRingMesh;
+        // Theoretical Topology Groups
+        let hypersphereGroup;
+        let torusGroup;
+        let hyperbolicGroup;
+        let darkFlowGroup;
+
+        /**
+         * Maps normalized logarithmic scale [0.0 .. 1.0] to 3D camera distance.
+         */
+        function getCameraDistanceFromScale(t) {
+            return 28 + Math.pow(t, 2.35) * 3200;
+        }
+
+        const GLSL_NOISE = `
+            vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+            vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+            vec4 permute(vec4 x) { return mod289(((x*34.0)+1.0)*x); }
+            vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+
+            float snoise(vec3 v) {
+                const vec2 C = vec2(1.0/6.0, 1.0/3.0);
+                const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+                vec3 i  = floor(v + dot(v, C.yyy));
+                vec3 x0 = v - i + dot(i, C.xxx);
+                vec3 g = step(x0.yzx, x0.xyz);
+                vec3 l = 1.0 - g;
+                vec3 i1 = min(g.xyz, l.zxy);
+                vec3 i2 = max(g.xyz, l.zxy);
+                vec3 x1 = x0 - i1 + C.xxx;
+                vec3 x2 = x0 - i2 + C.yyy;
+                vec3 x3 = x0 - D.yyy;
+                i = mod289(i);
+                vec4 p = permute(permute(permute(
+                          i.z + vec4(0.0, i1.z, i2.z, 1.0))
+                        + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+                        + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+                float n_ = 0.142857142857;
+                vec3 ns = n_ * D.wyz - D.xzx;
+                vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+                vec4 x_ = floor(j * ns.z);
+                vec4 y_ = floor(j - 7.0 * x_);
+                vec4 x = x_ * ns.x + ns.yyyy;
+                vec4 y = y_ * ns.x + ns.yyyy;
+                vec4 h = 1.0 - abs(x) - abs(y);
+                vec4 b0 = vec4(x.xy, y.xy);
+                vec4 b1 = vec4(x.zw, y.zw);
+                vec4 s0 = floor(b0)*2.0 + 1.0;
+                vec4 s1 = floor(b1)*2.0 + 1.0;
+                vec4 sh = -step(h, vec4(0.0));
+                vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy;
+                vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww;
+                vec3 p0 = vec3(a0.xy, h.x);
+                vec3 p1 = vec3(a0.zw, h.y);
+                vec3 p2 = vec3(a1.xy, h.z);
+                vec3 p3 = vec3(a1.zw, h.w);
+                vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2, p2), dot(p3,p3)));
+                p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+                vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+                m = m * m;
+                return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+            }
+
+            float fbm(vec3 p) {
+                float value = 0.0;
+                float amp = 0.5;
+                float freq = 1.0;
+                for (int i = 0; i < 4; i++) {
+                    value += amp * snoise(p * freq);
+                    freq *= 2.04;
+                    amp *= 0.5;
+                }
+                return value;
+            }
+        `;
+
+        /**
+         * Initializes the Three.js scene, renderer, camera, and all cosmic layers.
+         */
+        function init() {
+            container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x020308);
+
+            // Far clipping plane set huge to accommodate logarithmic multiverse scale
+            camera = new THREE.PerspectiveCamera(
+                58,
+                window.innerWidth / window.innerHeight,
+                0.05,
+                60000
+            );
+
+            renderer = new THREE.WebGLRenderer({
+                antialias: true,
+                powerPreference: "high-performance",
+                alpha: false
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            updatePixelRatio();
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.15;
+            container.appendChild(renderer.domElement);
+
+            // Build all cosmic scale layers
+            buildLocalGalacticGroup();
+            buildCosmicWeb();
+            buildCMBHorizonShell();
+            buildBeyondHorizonVoid();
+            buildMultiverseBubbles();
+            buildVacuumFoam();
+            buildHypersphereTopology();
+            buildTorusTopology();
+            buildHyperbolicTopology();
+            buildDarkFlowAttractor();
+            updateTheoryVisibility();
+
+            // Event Listeners
+            bindEvents();
+            syncTourButtonUI();
+
+            // Fade in smoothly
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    const fade = document.getElementById('fade-overlay');
+                    if (fade) {
+                        fade.classList.add('fade-out');
+                        setTimeout(() => { fade.style.display = 'none'; }, 1800);
+                    }
+                }, 120);
+            });
+
+            // Start animation loop
+            animate();
+        }
+
+        function updatePixelRatio() {
+            const dpr = state.highDPI ? Math.min(window.devicePixelRatio || 1, 2.5) : 1;
+            renderer.setPixelRatio(dpr);
+        }
+
+        /**
+         * ============================================================================
+         * LAYER 1: LOCAL GALACTIC GROUP (Milky Way, Andromeda, Satellite Galaxies)
+         * ============================================================================
+         */
+        function buildLocalGalacticGroup() {
+            localGroupContainer = new THREE.Group();
+
+            // Helper to generate a hyperrealistic spiral galaxy using blackbody colors
+            function createSpiralGalaxy(particleCount, radius, arms, armTwist, coreColorHex, armColorHex, pos, rot) {
+                const geo = new THREE.BufferGeometry();
+                const positions = new Float32Array(particleCount * 3);
+                const colors = new Float32Array(particleCount * 3);
+                const sizes = new Float32Array(particleCount);
+
+                const coreColor = new THREE.Color(coreColorHex);
+                const armColor = new THREE.Color(armColorHex);
+                const nebulaColor = new THREE.Color(0xe879f9); // Ionized H-alpha magenta
+                const tempColor = new THREE.Color();
+
+                for (let i = 0; i < particleCount; i++) {
+                    const rNorm = Math.pow(Math.random(), 1.6);
+                    const r = rNorm * radius;
+                    const armIdx = i % arms;
+                    const baseAngle = (armIdx / arms) * Math.PI * 2;
+                    const twist = r * armTwist;
+
+                    // Gaussian-like scatter perpendicular to spiral arm
+                    const scatter = (Math.random() - 0.5 + Math.random() - 0.5) * 0.42 * (0.25 + rNorm);
+                    const angle = baseAngle + twist + scatter;
+
+                    const height = (Math.random() - 0.5) * (radius * 0.14) * Math.exp(-rNorm * 3.0);
+
+                    positions[i * 3] = Math.cos(angle) * r;
+                    positions[i * 3 + 1] = height;
+                    positions[i * 3 + 2] = Math.sin(angle) * r;
+
+                    // Blackbody color grading: warm golden core -> cyan/blue O/B spiral arms
+                    tempColor.copy(coreColor).lerp(armColor, Math.min(1.0, rNorm * 1.45));
+                    if (Math.random() < 0.08 && rNorm > 0.25) {
+                        tempColor.lerp(nebulaColor, 0.7);
+                    }
+                    // Slight star brightness variance
+                    const brightness = 0.65 + Math.random() * 0.65;
+                    colors[i * 3] = tempColor.r * brightness;
+                    colors[i * 3 + 1] = tempColor.g * brightness;
+                    colors[i * 3 + 2] = tempColor.b * brightness;
+
+                    sizes[i] = (0.4 + Math.random() * 2.1) * (1.2 - rNorm * 0.55);
+                }
+
+                geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+                geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+
+                const mat = new THREE.ShaderMaterial({
+                    uniforms: {
+                        uTime: uniforms.uTime,
+                        uGlow: uniforms.uGlow,
+                        uScaleT: uniforms.uScaleT
+                    },
+                    vertexShader: `
+                        attribute float aSize;
+                        varying vec3 vColor;
+                        varying float vAlpha;
+                        uniform float uScaleT;
+                        void main() {
+                            vColor = color;
+                            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+                            gl_PointSize = aSize * (160.0 / max(1.0, -mvPosition.z));
+                            // Fade smoothly as user zooms far beyond local group
+                            vAlpha = 1.0 - smoothstep(0.28, 0.58, uScaleT);
+                            gl_Position = projectionMatrix * mvPosition;
+                        }
+                    `,
+                    fragmentShader: `
+                        varying vec3 vColor;
+                        varying float vAlpha;
+                        uniform float uGlow;
+                        void main() {
+                            vec2 uv = gl_PointCoord - vec2(0.5);
+                            float d = length(uv);
+                            if (d > 0.5) discard;
+                            float core = exp(-d * d * 18.0);
+                            float halo = exp(-d * 5.0) * 0.55;
+                            float intensity = (core + halo) * uGlow;
+                            gl_FragColor = vec4(vColor * intensity * 1.4, intensity * vAlpha);
+                        }
+                    `,
+                    transparent: true,
+                    depthWrite: false,
+                    blending: THREE.AdditiveBlending,
+                    vertexColors: true
+                });
+
+                const pts = new THREE.Points(geo, mat);
+                pts.position.copy(pos);
+                pts.rotation.set(rot.x, rot.y, rot.z);
+                return pts;
+            }
+
+            // Milky Way (Center)
+            const milkyWay = createSpiralGalaxy(
+                14000, 14.0, 4, 0.36, 0xffe0a3, 0x60a5fa,
+                new THREE.Vector3(0, 0, 0),
+                new THREE.Euler(0.22, 0.0, 0.14)
+            );
+            localGroupContainer.add(milkyWay);
+
+            // Andromeda (M31)
+            const andromeda = createSpiralGalaxy(
+                10000, 18.0, 2, 0.28, 0xffd28a, 0x818cf8,
+                new THREE.Vector3(36, 12, -28),
+                new THREE.Euler(-0.4, 0.6, -0.25)
+            );
+            localGroupContainer.add(andromeda);
+
+            // Triangulum (M33)
+            const triangulum = createSpiralGalaxy(
+                4500, 7.5, 3, 0.45, 0xfef08a, 0x38bdf8,
+                new THREE.Vector3(-24, -10, -22),
+                new THREE.Euler(0.7, -0.3, 0.2)
+            );
+            localGroupContainer.add(triangulum);
+
+            scene.add(localGroupContainer);
+        }
+
+        /**
+         * ============================================================================
+         * LAYER 2 & 3: COSMIC WEB & SUPERCLUSTERS (Inside Observable Universe)
+         * ============================================================================
+         */
+        function buildCosmicWeb() {
+            const nodeCount = 55;
+            const nodes = [];
+            const webRadius = 260;
+
+            // Generate supercluster nodes (Laniakea, Sloan Great Wall, etc.)
+            for (let i = 0; i < nodeCount; i++) {
+                const u = Math.random();
+                const v = Math.random();
+                const theta = u * 2.0 * Math.PI;
+                const phi = Math.acos(2.0 * v - 1.0);
+                const r = 28 + Math.pow(Math.random(), 0.72) * (webRadius - 28);
+                nodes.push(new THREE.Vector3(
+                    r * Math.sin(phi) * Math.cos(theta),
+                    r * Math.sin(phi) * Math.sin(theta),
+                    r * Math.cos(phi)
+                ));
+            }
+
+            // Build filament lines connecting nearby superclusters
+            const linePositions = [];
+            const lineColors = [];
+            const cA = new THREE.Color(0x38bdf8);
+            const cB = new THREE.Color(0x818cf8);
+
+            for (let i = 0; i < nodeCount; i++) {
+                for (let j = i + 1; j < nodeCount; j++) {
+                    const dist = nodes[i].distanceTo(nodes[j]);
+                    if (dist < 115) {
+                        linePositions.push(nodes[i].x, nodes[i].y, nodes[i].z);
+                        linePositions.push(nodes[j].x, nodes[j].y, nodes[j].z);
+                        const strength = 1.0 - dist / 115;
+                        lineColors.push(cA.r * strength, cA.g * strength, cA.b * strength);
+                        lineColors.push(cB.r * strength, cB.g * strength, cB.b * strength);
+                    }
+                }
+            }
+
+            const lineGeo = new THREE.BufferGeometry();
+            lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
+            lineGeo.setAttribute('color', new THREE.Float32BufferAttribute(lineColors, 3));
+
+            const lineMat = new THREE.ShaderMaterial({
+                uniforms: {
+                    uWebIntensity: uniforms.uWebIntensity,
+                    uScaleT: uniforms.uScaleT
+                },
+                vertexShader: `
+                    varying vec3 vColor;
+                    varying float vAlpha;
+                    uniform float uScaleT;
+                    void main() {
+                        vColor = color;
+                        // Fade in nicely as we leave Local Group, keep visible up to Beyond Horizon
+                        float fadeIn = smoothstep(0.06, 0.24, uScaleT);
+                        float fadeOut = 1.0 - smoothstep(0.76, 0.94, uScaleT);
+                        vAlpha = fadeIn * fadeOut * 0.42;
+                        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                    }
+                `,
+                fragmentShader: `
+                    varying vec3 vColor;
+                    varying float vAlpha;
+                    uniform float uWebIntensity;
+                    void main() {
+                        gl_FragColor = vec4(vColor * uWebIntensity, vAlpha * min(1.5, uWebIntensity));
+                    }
+                `,
+                transparent: true,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+                vertexColors: true
+            });
+
+            filamentLines = new THREE.LineSegments(lineGeo, lineMat);
+            scene.add(filamentLines);
+
+            // Populate thousands of galaxy cluster particles along filaments
+            const galaxyCount = 26000;
+            const gPos = new Float32Array(galaxyCount * 3);
+            const gCol = new Float32Array(galaxyCount * 3);
+            const gSize = new Float32Array(galaxyCount);
+
+            const colWarm = new THREE.Color(0xfde68a);
+            const colBlue = new THREE.Color(0x60a5fa);
+            const colMagenta = new THREE.Color(0xc084fc);
+            const tmp = new THREE.Color();
+
+            for (let i = 0; i < galaxyCount; i++) {
+                // Choose a random supercluster node or filament segment
+                const a = nodes[i % nodeCount];
+                const b = nodes[(i * 7 + 3) % nodeCount];
+                const lerpFactor = Math.random();
+
+                let px, py, pz;
+                if (i % 3 !== 0 && a.distanceTo(b) < 150) {
+                    // Along filament bridge
+                    px = THREE.MathUtils.lerp(a.x, b.x, lerpFactor);
+                    py = THREE.MathUtils.lerp(a.y, b.y, lerpFactor);
+                    pz = THREE.MathUtils.lerp(a.z, b.z, lerpFactor);
+                    const spread = (Math.random() - 0.5) * 26;
+                    px += spread * (Math.random() - 0.5);
+                    py += spread * (Math.random() - 0.5);
+                    pz += spread * (Math.random() - 0.5);
+                } else {
+                    // Clustered tightly around node halo
+                    const r = Math.pow(Math.random(), 2.1) * 42;
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos(2 * Math.random() - 1);
+                    px = a.x + r * Math.sin(phi) * Math.cos(theta);
+                    py = a.y + r * Math.sin(phi) * Math.sin(theta);
+                    pz = a.z + r * Math.cos(phi);
+                }
+
+                // Clamp inside Observable Horizon radius
+                const len = Math.sqrt(px * px + py * py + pz * pz);
+                if (len > 290) {
+                    const scale = 290 / len;
+                    px *= scale; py *= scale; pz *= scale;
+                }
+
+                gPos[i * 3] = px;
+                gPos[i * 3 + 1] = py;
+                gPos[i * 3 + 2] = pz;
+
+                const rnd = Math.random();
+                if (rnd < 0.45) tmp.copy(colWarm);
+                else if (rnd < 0.85) tmp.copy(colBlue);
+                else tmp.copy(colMagenta);
+
+                const bVal = 0.5 + Math.random() * 0.7;
+                gCol[i * 3] = tmp.r * bVal;
+                gCol[i * 3 + 1] = tmp.g * bVal;
+                gCol[i * 3 + 2] = tmp.b * bVal;
+
+                gSize[i] = 0.8 + Math.pow(Math.random(), 3.0) * 4.5;
+            }
+
+            const webGeo = new THREE.BufferGeometry();
+            webGeo.setAttribute('position', new THREE.BufferAttribute(gPos, 3));
+            webGeo.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
+            webGeo.setAttribute('aSize', new THREE.BufferAttribute(gSize, 1));
+
+            const webMat = new THREE.ShaderMaterial({
+                uniforms: {
+                    uWebIntensity: uniforms.uWebIntensity,
+                    uGlow: uniforms.uGlow,
+                    uScaleT: uniforms.uScaleT
+                },
+                vertexShader: `
+                    attribute float aSize;
+                    varying vec3 vColor;
+                    varying float vAlpha;
+                    uniform float uScaleT;
+                    void main() {
+                        vColor = color;
+                        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+                        gl_PointSize = aSize * (340.0 / max(10.0, -mvPosition.z));
+                        float fadeIn = smoothstep(0.03, 0.18, uScaleT);
+                        float fadeOut = 1.0 - smoothstep(0.84, 0.98, uScaleT);
+                        vAlpha = fadeIn * fadeOut;
+                        gl_Position = projectionMatrix * mvPosition;
+                    }
+                `,
+                fragmentShader: `
+                    varying vec3 vColor;
+                    varying float vAlpha;
+                    uniform float uWebIntensity;
+                    uniform float uGlow;
+                    void main() {
+                        vec2 uv = gl_PointCoord - vec2(0.5);
+                        float d = length(uv);
+                        if (d > 0.5) discard;
+                        float glow = exp(-d * d * 12.0) * uGlow * uWebIntensity;
+                        gl_FragColor = vec4(vColor * glow * 1.15, glow * vAlpha);
+                    }
+                `,
+                transparent: true,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+                vertexColors: true
+            });
+
+            cosmicWebPoints = new THREE.Points(webGeo, webMat);
+            scene.add(cosmicWebPoints);
+        }
+
+        /**
+         * ============================================================================
+         * LAYER 4: CMB HORIZON SHELL (Surface of Last Scattering)
+         * Procedural anisotropic Planck-style temperature fluctuation GLSL shader
+         * ============================================================================
+         */
+        function buildCMBHorizonShell() {
+            const cmbGeo = new THREE.SphereGeometry(315, 96, 96);
+            const cmbMat = new THREE.ShaderMaterial({
+                uniforms: {
+                    uTime: uniforms.uTime,
+                    uCmbOpacity: uniforms.uCmbOpacity,
+                    uScaleT: uniforms.uScaleT,
+                    uGlow: uniforms.uGlow
+                },
+                vertexShader: `
+                    varying vec3 vNormal;
+                    varying vec3 vWorldPos;
+                    varying vec3 vLocalPos;
+                    void main() {
+                        vLocalPos = normalize(position);
+                        vNormal = normalize(normalMatrix * normal);
+                        vec4 wp = modelMatrix * vec4(position, 1.0);
+                        vWorldPos = wp.xyz;
+                        gl_Position = projectionMatrix * viewMatrix * wp;
+                    }
+                `,
+                fragmentShader: `
+                    ${GLSL_NOISE}
+                    varying vec3 vNormal;
+                    varying vec3 vWorldPos;
+                    varying vec3 vLocalPos;
+                    uniform float uTime;
+                    uniform float uCmbOpacity;
+                    uniform float uScaleT;
+                    uniform float uGlow;
+
+                    void main() {
+                        // Multi-octave anisotropic CMB temperature fluctuations
+                        vec3 p = vLocalPos * 5.2 + vec3(0.0, uTime * 0.004, 0.0);
+                        float n = fbm(p);
+                        float nFine = fbm(p * 3.1 + vec3(n * 1.2));
+                        float temp = clamp(0.5 + 0.52 * (n * 0.7 + nFine * 0.3), 0.0, 1.0);
+
+                        // Planck Satellite color palette (Deep cosmic blue -> cyan -> gold -> hot red)
+                        vec3 cCold = vec3(0.03, 0.14, 0.48);
+                        vec3 cMid  = vec3(0.10, 0.56, 0.85);
+                        vec3 cWarm = vec3(0.95, 0.65, 0.15);
+                        vec3 cHot  = vec3(0.92, 0.20, 0.08);
+
+                        vec3 col = mix(cCold, cMid, smoothstep(0.0, 0.42, temp));
+                        col = mix(col, cWarm, smoothstep(0.42, 0.74, temp));
+                        col = mix(col, cHot, smoothstep(0.74, 1.0, temp));
+
+                        // Fresnel / Gravitational lensing rim glow
+                        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+                        float rim = pow(1.0 - abs(dot(vNormal, viewDir)), 2.8);
+                        col += vec3(0.45, 0.75, 1.0) * rim * 1.45 * uGlow;
+
+                        // Visibility envelope: strongest around CMB shell scale, translucent peel-back
+                        float appear = smoothstep(0.32, 0.55, uScaleT);
+                        float dissolve = 1.0 - smoothstep(0.72, 0.96, uScaleT);
+                        float alpha = appear * dissolve * uCmbOpacity * (0.28 + 0.52 * rim + 0.15 * temp);
+
+                        gl_FragColor = vec4(col * (0.85 + 0.4 * uGlow), clamp(alpha, 0.0, 0.92));
+                    }
+                `,
+                transparent: true,
+                depthWrite: false,
+                side: THREE.DoubleSide,
+                blending: THREE.AdditiveBlending
+            });
+
+            cmbShellMesh = new THREE.Mesh(cmbGeo, cmbMat);
+            scene.add(cmbShellMesh);
+
+            // Subtle Gravitational Lensing Horizon Ring
+            const ringGeo = new THREE.TorusGeometry(320, 2.2, 24, 128);
+            const ringMat = new THREE.ShaderMaterial({
+                uniforms: {
+                    uScaleT: uniforms.uScaleT,
+                    uCmbOpacity: uniforms.uCmbOpacity
+                },
+                vertexShader: `
+                    void main() {
+                        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                    }
+                `,
+                fragmentShader: `
+                    uniform float uScaleT;
+                    uniform float uCmbOpacity;
+                    void main() {
+                        float vis = smoothstep(0.45, 0.62, uScaleT) * (1.0 - smoothstep(0.74, 0.88, uScaleT));
+                        gl_FragColor = vec4(0.95, 0.72, 0.38, vis * uCmbOpacity * 0.45);
+                    }
+                `,
+                transparent: true,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+            lensingRingMesh = new THREE.Mesh(ringGeo, ringMat);
+            lensingRingMesh.rotation.x = Math.PI * 0.42;
+            scene.add(lensingRingMesh);
+        }
+
+        /**
+         * ============================================================================
+         * LAYER 5: BEYOND THE PARTICLE HORIZON (Ghostly Unobservable Extensions)
+         * ============================================================================
+         */
+        function buildBeyondHorizonVoid() {
+            const count = 16000;
+            const pos = new Float32Array(count * 3);
+            const col = new Float32Array(count * 3);
+            const sizes = new Float32Array(count);
+
+            const cGhost = new THREE.Color(0x6366f1);
+            const cDeep = new THREE.Color(0x1e293b);
+            const tmp = new THREE.Color();
+
+            for (let i = 0; i < count; i++) {
+                const r = 340 + Math.pow(Math.random(), 0.75) * 1400;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+
+                pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+                pos[i * 3 + 2] = r * Math.cos(phi);
+
+                const fade = 1.0 - (r - 340) / 1400;
+                tmp.copy(cDeep).lerp(cGhost, fade * 0.85);
+                col[i * 3] = tmp.r;
+                col[i * 3 + 1] = tmp.g;
+                col[i * 3 + 2] = tmp.b;
+
+                sizes[i] = 1.5 + Math.random() * 5.0;
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+            geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+
+            const mat = new THREE.ShaderMaterial({
+                uniforms: {
+                    uScaleT: uniforms.uScaleT,
+                    uWebIntensity: uniforms.uWebIntensity
+                },
+                vertexShader: `
+                    attribute float aSize;
+                    varying vec3 vColor;
+                    varying float vAlpha;
+                    uniform float uScaleT;
+                    void main() {
+                        vColor = color;
+                        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+                        gl_PointSize = aSize * (650.0 / max(40.0, -mvPos.z));
+                        vAlpha = smoothstep(0.55, 0.76, uScaleT) * (1.0 - smoothstep(0.92, 1.0, uScaleT));
+                        gl_Position = projectionMatrix * mvPos;
+                    }
+                `,
+                fragmentShader: `
+                    varying vec3 vColor;
+                    varying float vAlpha;
+                    uniform float uWebIntensity;
+                    void main() {
+                        float d = length(gl_PointCoord - vec2(0.5));
+                        if (d > 0.5) discard;
+                        float g = exp(-d * d * 10.0) * 0.7 * min(1.4, uWebIntensity);
+                        gl_FragColor = vec4(vColor * g, g * vAlpha);
+                    }
+                `,
+                transparent: true,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+                vertexColors: true
+            });
+
+            extendedWebPoints = new THREE.Points(geo, mat);
+            scene.add(extendedWebPoints);
+        }
+
+        /**
+         * ============================================================================
+         * LAYER 6: ETERNAL INFLATION MULTIVERSE (Pocket Universe Bubbles)
+         * Iridescent 4D-projected shimmering soap-bubble universes in bulk space
+         * ============================================================================
+         */
+        function buildMultiverseBubbles() {
+            multiverseGroup = new THREE.Group();
+
+            const bubbleConfigs = [
+                { pos: [1400, 320, -1100], r: 360, hueA: 0xc084fc, hueB: 0x38bdf8 },
+                { pos: [-1650, -280, -850], r: 420, hueA: 0xf472b6, hueB: 0xfbbf24 },
+                { pos: [420, 1250, -1700], r: 310, hueA: 0x34d399, hueB: 0x60a5fa },
+                { pos: [-950, 980, 1300], r: 380, hueA: 0xfb7185, hueB: 0xa78bfa },
+                { pos: [1850, -750, 900], r: 480, hueA: 0x22d3ee, hueB: 0x818cf8 },
+                { pos: [-2200, 150, 1200], r: 350, hueA: 0xf59e0b, hueB: 0xec4899 },
+                { pos: [200, -1450, -1400], r: 390, hueA: 0x8b5cf6, hueB: 0x10b981 },
+                { pos: [-350, 2100, -400], r: 440, hueA: 0x38bdf8, hueB: 0xf43f5e },
+                { pos: [2600, 800, -1900], r: 520, hueA: 0x67e8f9, hueB: 0xd946ef },
+                { pos: [-2800, -1100, -1600], r: 460, hueA: 0xfde047, hueB: 0x3b82f6 },
+                { pos: [900, 1600, 2100], r: 410, hueA: 0xa855f7, hueB: 0x14b8a6 },
+                { pos: [-1100, -1950, 1800], r: 370, hueA: 0xec4899, hueB: 0x6366f1 }
+            ];
+
+            const baseGeo = new THREE.SphereGeometry(1, 48, 48);
+
+            bubbleConfigs.forEach((cfg, idx) => {
+                const mat = new THREE.ShaderMaterial({
+                    uniforms: {
+                        uTime: uniforms.uTime,
+                        uScaleT: uniforms.uScaleT,
+                        uGlow: uniforms.uGlow,
+                        uHueA: { value: new THREE.Color(cfg.hueA) },
+                        uHueB: { value: new THREE.Color(cfg.hueB) },
+                        uSeed: { value: idx * 3.17 }
+                    },
+                    vertexShader: `
+                        varying vec3 vNormal;
+                        varying vec3 vWorldPos;
+                        varying vec3 vLocalPos;
+                        uniform float uTime;
+                        uniform float uSeed;
+                        void main() {
+                            vLocalPos = position;
+                            // Subtle undulating quantum membrane breathing
+                            float wobble = 1.0 + 0.025 * sin(position.x * 4.0 + uTime * 0.6 + uSeed)
+                                                * cos(position.y * 4.0 + uTime * 0.5);
+                            vec3 displaced = position * wobble;
+                            vNormal = normalize(normalMatrix * normal);
+                            vec4 wp = modelMatrix * vec4(displaced, 1.0);
+                            vWorldPos = wp.xyz;
+                            gl_Position = projectionMatrix * viewMatrix * wp;
+                        }
+                    `,
+                    fragmentShader: `
+                        ${GLSL_NOISE}
+                        varying vec3 vNormal;
+                        varying vec3 vWorldPos;
+                        varying vec3 vLocalPos;
+                        uniform float uTime;
+                        uniform float uScaleT;
+                        uniform float uGlow;
+                        uniform vec3 uHueA;
+                        uniform vec3 uHueB;
+                        uniform float uSeed;
+
+                        void main() {
+                            vec3 viewDir = normalize(cameraPosition - vWorldPos);
+                            float fresnel = pow(1.0 - abs(dot(vNormal, viewDir)), 2.2);
+
+                            // Iridescent thin-film interference inside the bubble
+                            float n = fbm(vLocalPos * 2.8 + vec3(uTime * 0.05 + uSeed));
+                            vec3 iridescence = mix(uHueA, uHueB, 0.5 + 0.5 * sin(n * 5.0 + fresnel * 4.0));
+
+                            // Faint internal cosmic web glow
+                            float coreWeb = pow(max(0.0, snoise(vLocalPos * 4.5 + uSeed)), 3.0) * 0.45;
+                            vec3 col = iridescence * (fresnel * 1.45 + coreWeb * 0.7) * uGlow;
+
+                            float vis = smoothstep(0.76, 0.94, uScaleT);
+                            float alpha = vis * clamp(fresnel * 0.82 + coreWeb * 0.22 + 0.06, 0.0, 0.9);
+                            gl_FragColor = vec4(col, alpha);
+                        }
+                    `,
+                    transparent: true,
+                    depthWrite: false,
+                    side: THREE.FrontSide,
+                    blending: THREE.AdditiveBlending
+                });
+
+                const mesh = new THREE.Mesh(baseGeo, mat);
+                mesh.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+                mesh.scale.setScalar(cfg.r);
+                multiverseGroup.add(mesh);
+            });
+
+            scene.add(multiverseGroup);
+        }
+
+        /**
+         * Ambient Quantum Vacuum Foam / Deep Background Starfield
+         */
+        function buildVacuumFoam() {
+            const count = 4000;
+            const pos = new Float32Array(count * 3);
+            const col = new Float32Array(count * 3);
+
+            for (let i = 0; i < count; i++) {
+                const r = 1800 + Math.random() * 5500;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+                pos[i * 3 + 2] = r * Math.cos(phi);
+
+                const tint = Math.random();
+                col[i * 3] = 0.65 + tint * 0.35;
+                col[i * 3 + 1] = 0.72 + tint * 0.22;
+                col[i * 3 + 2] = 0.92;
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+
+            const mat = new THREE.PointsMaterial({
+                size: 12,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.45,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+
+            vacuumFoamPoints = new THREE.Points(geo, mat);
+            scene.add(vacuumFoamPoints);
+        }
+
+        /**
+         * ============================================================================
+         * EXTRA THEORY 1: CLOSED HYPERSPHERE (S³) — Geodesic Great-Circle Loops
+         * ============================================================================
+         */
+        function buildHypersphereTopology() {
+            hypersphereGroup = new THREE.Group();
+            const radius = 920;
+
+            // Outer translucent curvature shell
+            const shellGeo = new THREE.SphereGeometry(radius, 48, 48);
+            const shellMat = new THREE.MeshBasicMaterial({
+                color: 0x38bdf8,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.14,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            hypersphereGroup.add(new THREE.Mesh(shellGeo, shellMat));
+
+            // Intersecting geodesic great-circle rings showing closed curvature
+            const ringColors = [0x38bdf8, 0x818cf8, 0xc084fc, 0x22d3ee, 0xf472b6, 0x60a5fa];
+            for (let i = 0; i < 6; i++) {
+                const rGeo = new THREE.TorusGeometry(radius, 3.2, 16, 128);
+                const rMat = new THREE.MeshBasicMaterial({
+                    color: ringColors[i],
+                    transparent: true,
+                    opacity: 0.55,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                const ring = new THREE.Mesh(rGeo, rMat);
+                ring.rotation.x = (i / 6) * Math.PI;
+                ring.rotation.y = (i / 3) * Math.PI * 0.6;
+                hypersphereGroup.add(ring);
+            }
+            hypersphereGroup.visible = false;
+            scene.add(hypersphereGroup);
+        }
+
+        /**
+         * ============================================================================
+         * EXTRA THEORY 2: 3-TORUS (T³) — Repeating Mirror Horizon Lattice
+         * ============================================================================
+         */
+        function buildTorusTopology() {
+            torusGroup = new THREE.Group();
+            const spacing = 740;
+            const cellGeo = new THREE.IcosahedronGeometry(260, 2);
+            const cellMat = new THREE.MeshBasicMaterial({
+                color: 0x2dd4bf,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.22,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            // 3x3x3 repeating cubic lattice (skipping center observable cell)
+            for (let x = -1; x <= 1; x++) {
+                for (let y = -1; y <= 1; y++) {
+                    for (let z = -1; z <= 1; z++) {
+                        if (x === 0 && y === 0 && z === 0) continue;
+                        const copy = new THREE.Mesh(cellGeo, cellMat);
+                        copy.position.set(x * spacing, y * spacing, z * spacing);
+                        torusGroup.add(copy);
+                    }
+                }
+            }
+            torusGroup.visible = false;
+            scene.add(torusGroup);
+        }
+
+        /**
+         * ============================================================================
+         * EXTRA THEORY 3: HYPERBOLIC SADDLE (H³) — Negatively Curved Manifold
+         * ============================================================================
+         */
+        function buildHyperbolicTopology() {
+            hyperbolicGroup = new THREE.Group();
+            const size = 2400;
+            const segs = 48;
+            const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+            const pos = geo.attributes.position;
+
+            // z = (x² - y²) * k creates a classic hyperbolic paraboloid saddle
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                const y = pos.getY(i);
+                const z = (x * x - y * y) * 0.00048;
+                pos.setZ(i, z);
+            }
+            geo.computeVertexNormals();
+
+            const mat = new THREE.MeshBasicMaterial({
+                color: 0xf472b6,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.28,
+                side: THREE.DoubleSide,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const saddle1 = new THREE.Mesh(geo, mat);
+            saddle1.rotation.x = Math.PI * 0.5;
+            saddle1.position.y = -320;
+            hyperbolicGroup.add(saddle1);
+
+            const saddle2 = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+                color: 0x38bdf8,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.16,
+                side: THREE.DoubleSide,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            }));
+            saddle2.rotation.x = Math.PI * 0.5;
+            saddle2.rotation.z = Math.PI * 0.5;
+            saddle2.position.y = 320;
+            hyperbolicGroup.add(saddle2);
+
+            hyperbolicGroup.visible = false;
+            scene.add(hyperbolicGroup);
+        }
+
+        /**
+         * ============================================================================
+         * EXTRA THEORY 4: DARK FLOW — Bulk Super-Attractor Beyond Horizon
+         * ============================================================================
+         */
+        function buildDarkFlowAttractor() {
+            darkFlowGroup = new THREE.Group();
+            const target = new THREE.Vector3(1600, 420, -1200);
+
+            // Glowing Bulk Super-Attractor core
+            const coreGeo = new THREE.SphereGeometry(190, 32, 32);
+            const coreMat = new THREE.MeshBasicMaterial({
+                color: 0xf59e0b,
+                transparent: true,
+                opacity: 0.72,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const core = new THREE.Mesh(coreGeo, coreMat);
+            core.position.copy(target);
+            darkFlowGroup.add(core);
+
+            // Accretion / Pull halo rings
+            const haloGeo = new THREE.TorusGeometry(280, 12, 16, 96);
+            const haloMat = new THREE.MeshBasicMaterial({
+                color: 0xef4444,
+                transparent: true,
+                opacity: 0.55,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const halo = new THREE.Mesh(haloGeo, haloMat);
+            halo.position.copy(target);
+            halo.lookAt(0, 0, 0);
+            darkFlowGroup.add(halo);
+
+            // Streaming gravitational flow lines from the CMB horizon toward the attractor
+            const streamVerts = [];
+            for (let i = 0; i < 64; i++) {
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                const r = 340 + Math.random() * 140;
+                const start = new THREE.Vector3(
+                    r * Math.sin(phi) * Math.cos(theta),
+                    r * Math.sin(phi) * Math.sin(theta),
+                    r * Math.cos(phi)
+                );
+                streamVerts.push(start.x, start.y, start.z, target.x, target.y, target.z);
+            }
+            const streamGeo = new THREE.BufferGeometry();
+            streamGeo.setAttribute('position', new THREE.Float32BufferAttribute(streamVerts, 3));
+            const streamMat = new THREE.LineBasicMaterial({
+                color: 0xfbbf24,
+                transparent: true,
+                opacity: 0.36,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            darkFlowGroup.add(new THREE.LineSegments(streamGeo, streamMat));
+
+            darkFlowGroup.visible = false;
+            scene.add(darkFlowGroup);
+        }
+
+        function updateTheoryVisibility() {
+            const t = state.activeTheory;
+            if (multiverseGroup) multiverseGroup.visible = (t === 'multiverse');
+            if (hypersphereGroup) hypersphereGroup.visible = (t === 'hypersphere');
+            if (torusGroup) torusGroup.visible = (t === 'torus');
+            if (hyperbolicGroup) hyperbolicGroup.visible = (t === 'hyperbolic');
+            if (darkFlowGroup) darkFlowGroup.visible = (t === 'darkflow');
+
+            const note = document.getElementById('theory-note');
+            if (note && THEORY_NOTES[t]) note.textContent = THEORY_NOTES[t];
+
+            document.querySelectorAll('.theory-btn').forEach(btn => {
+                const isActive = btn.getAttribute('data-theory') === t;
+                btn.classList.toggle('border-sky-400/50', isActive);
+                btn.classList.toggle('bg-sky-500/20', isActive);
+                btn.classList.toggle('text-white', isActive);
+                btn.classList.toggle('border-slate-700/50', !isActive);
+                btn.classList.toggle('bg-slate-900/40', !isActive);
+                btn.classList.toggle('text-slate-300', !isActive);
+            });
+        }
+
+        /**
+         * Updates the Dynamic Telemetry HUD based on current logarithmic scale
+         */
+        function updateHUD(t) {
+            const region = REGIONS.find(r => t >= r.tMin && t < r.tMax) || REGIONS[REGIONS.length - 1];
+
+            const elBadge = document.getElementById('regime-badge');
+            if (elBadge) elBadge.textContent = region.badge;
+            const dot = document.getElementById('regime-dot');
+            if (dot) dot.className = `w-2 h-2 rounded-full pulse-dot ${region.dotClass}`;
+            const elTitle = document.getElementById('region-title');
+            if (elTitle) elTitle.textContent = region.title;
+            const elSub = document.getElementById('region-subtitle');
+            if (elSub) elSub.textContent = region.subtitle;
+            const elDesc = document.getElementById('region-desc');
+            if (elDesc) elDesc.textContent = region.desc;
+
+            // Compute smooth power-of-10 light years readout
+            const logLy = 5.5 + t * 15.5;
+            const exp = Math.floor(logLy);
+            const mantissa = Math.pow(10, logLy - exp).toFixed(1);
+            const elScale = document.getElementById('telemetry-scale');
+            if (elScale) elScale.textContent = `${mantissa} × 10^${exp}`;
+
+            // Redshift estimate (illustrative cosmological curve)
+            let zText = "0.0005";
+            if (t < 0.17) zText = (0.0002 + t * 0.015).toFixed(4);
+            else if (t < 0.56) zText = (0.02 + Math.pow((t - 0.17) / 0.39, 2.2) * 12).toFixed(2);
+            else if (t < 0.70) zText = "1089 (CMB)";
+            else zText = "∞ (Beyond)";
+            const elRedshift = document.getElementById('telemetry-redshift');
+            if (elRedshift) elRedshift.textContent = zText;
+
+            // Light Travel Time
+            let timeText = "2.5 Myr";
+            if (t < 0.17) timeText = `${(1 + t * 60).toFixed(1)} Myr`;
+            else if (t < 0.56) timeText = `${(0.1 + ((t - 0.17) / 0.39) * 13.7).toFixed(2)} Gyr`;
+            else if (t < 0.70) timeText = "13.8 Gyr";
+            else timeText = "> Age of Univ.";
+            const elTime = document.getElementById('telemetry-time');
+            if (elTime) elTime.textContent = timeText;
+
+            // Real Temperature (K) across cosmological eras
+            let tempText = "2.725 K";
+            if (t < 0.17) {
+                tempText = "2.73 K (ISM 10⁴ K)";
+            } else if (t < 0.36) {
+                tempText = "2.725 K (IGM 10⁶ K)";
+            } else if (t < 0.56) {
+                const zApprox = 0.02 + Math.pow((t - 0.17) / 0.39, 2.2) * 12;
+                tempText = `${(2.725 * (1 + zApprox)).toFixed(1)} K`;
+            } else if (t < 0.70) {
+                tempText = "3,000 K (Recomb.)";
+            } else if (t < 0.85) {
+                tempText = "≈ 2.725 K (Est.)";
+            } else {
+                tempText = "10²⁸ K (Inflation)";
+            }
+            const elTemp = document.getElementById('telemetry-temp');
+            if (elTemp) elTemp.textContent = tempText;
+
+            // Real Pressure (Pa) across cosmological scales
+            let pressureText = "~1.4 × 10⁻²³ Pa";
+            if (t < 0.17) {
+                pressureText = "~1.4 × 10⁻¹³ Pa (ISM)";
+            } else if (t < 0.36) {
+                pressureText = "~1.0 × 10⁻¹⁵ Pa (ICM)";
+            } else if (t < 0.56) {
+                pressureText = "~4.2 × 10⁻¹⁴ Pa (Rad.)";
+            } else if (t < 0.70) {
+                pressureText = "~2.0 × 10⁻¹ Pa (Plasma)";
+            } else if (t < 0.85) {
+                pressureText = "~−6.0 × 10⁻¹⁰ Pa (Λ)";
+            } else {
+                pressureText = "−10⁷⁶ Pa (Neg. Vac.)";
+            }
+            const elPressure = document.getElementById('telemetry-pressure');
+            if (elPressure) elPressure.textContent = pressureText;
+
+            // Sync scrubber slider if not directly dragged
+            const scrubber = document.getElementById('scale-scrubber');
+            if (scrubber && document.activeElement !== scrubber) {
+                scrubber.value = Math.round(t * 1000);
+            }
+        }
+
+        /**
+         * Main Animation Loop
+         */
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(clock.getDelta(), 0.05);
+            state.time += dt * state.simSpeed;
+
+            // Keyboard Free-Fly navigation (WASD / Arrow Keys / Q & E)
+            const flySpeed = 0.24 * dt;
+            const rotSpeed = 1.45 * dt;
+            let isFlying = false;
+            if (state.keys['KeyW'] || state.keys['ArrowUp']) {
+                state.scaleT = THREE.MathUtils.clamp(state.scaleT - flySpeed, 0, 1);
+                isFlying = true;
+            }
+            if (state.keys['KeyS'] || state.keys['ArrowDown']) {
+                state.scaleT = THREE.MathUtils.clamp(state.scaleT + flySpeed, 0, 1);
+                isFlying = true;
+            }
+            if (state.keys['KeyA'] || state.keys['ArrowLeft']) {
+                state.targetTheta -= rotSpeed;
+                isFlying = true;
+            }
+            if (state.keys['KeyD'] || state.keys['ArrowRight']) {
+                state.targetTheta += rotSpeed;
+                isFlying = true;
+            }
+            if (state.keys['KeyQ']) {
+                state.targetPhi = THREE.MathUtils.clamp(state.targetPhi - rotSpeed, 0.15, Math.PI - 0.15);
+                isFlying = true;
+            }
+            if (state.keys['KeyE']) {
+                state.targetPhi = THREE.MathUtils.clamp(state.targetPhi + rotSpeed, 0.15, Math.PI - 0.15);
+                isFlying = true;
+            }
+            if (isFlying && state.isTouring) {
+                state.isTouring = false;
+                syncTourButtonUI();
+            }
+
+            // Guided Tour progression
+            if (state.isTouring) {
+                state.scaleT += dt * 0.036 * state.tourDirection;
+                if (state.scaleT >= 1.0) {
+                    state.scaleT = 1.0;
+                    state.tourDirection = -1;
+                } else if (state.scaleT <= 0.0) {
+                    state.scaleT = 0.0;
+                    state.tourDirection = 1;
+                }
+            }
+
+            // Apply smooth scroll zoom velocity
+            if (Math.abs(state.zoomVelocity) > 0.0001) {
+                state.scaleT = THREE.MathUtils.clamp(state.scaleT + state.zoomVelocity, 0, 1);
+                state.zoomVelocity *= 0.88;
+            }
+
+            // Smooth interpolation of scale & camera orbit angles
+            state.smoothScaleT = THREE.MathUtils.lerp(state.smoothScaleT, state.scaleT, 0.08);
+            if (state.autoOrbit && !state.isDragging) {
+                state.targetTheta += dt * 0.08 * state.simSpeed;
+            }
+            state.theta = THREE.MathUtils.lerp(state.theta, state.targetTheta, 0.08);
+            state.phi = THREE.MathUtils.lerp(state.phi, state.targetPhi, 0.08);
+
+            // Compute Camera Position on Orbit Sphere
+            const dist = getCameraDistanceFromScale(state.smoothScaleT);
+            camera.position.set(
+                dist * Math.sin(state.phi) * Math.cos(state.theta),
+                dist * Math.cos(state.phi),
+                dist * Math.sin(state.phi) * Math.sin(state.theta)
+            );
+            camera.lookAt(0, 0, 0);
+
+            // Gentle internal rotations
+            if (localGroupContainer) {
+                localGroupContainer.rotation.y += dt * 0.025 * state.simSpeed;
+            }
+            if (cmbShellMesh) {
+                cmbShellMesh.rotation.y -= dt * 0.012 * state.simSpeed;
+            }
+            if (multiverseGroup) {
+                multiverseGroup.rotation.y += dt * 0.006 * state.simSpeed;
+            }
+            if (hypersphereGroup && hypersphereGroup.visible) {
+                hypersphereGroup.rotation.y += dt * 0.04 * state.simSpeed;
+                hypersphereGroup.rotation.x += dt * 0.015 * state.simSpeed;
+            }
+            if (torusGroup && torusGroup.visible) {
+                torusGroup.rotation.y -= dt * 0.02 * state.simSpeed;
+            }
+            if (hyperbolicGroup && hyperbolicGroup.visible) {
+                hyperbolicGroup.rotation.y += dt * 0.018 * state.simSpeed;
+            }
+            if (darkFlowGroup && darkFlowGroup.visible) {
+                darkFlowGroup.rotation.y += dt * 0.012 * state.simSpeed;
+            }
+
+            // Update GLSL Uniforms
+            uniforms.uTime.value = state.time;
+            uniforms.uScaleT.value = state.smoothScaleT;
+            uniforms.uWebIntensity.value = state.webIntensity;
+            uniforms.uGlow.value = state.glowIntensity;
+            uniforms.uCmbOpacity.value = state.cmbOpacity;
+            uniforms.uCameraPos.value.copy(camera.position);
+
+            // Update HUD
+            updateHUD(state.smoothScaleT);
+
+            renderer.render(scene, camera);
+        }
+
+        /**
+         * Event Listeners (Mouse, Touch, Wheel, UI Controls)
+         */
+        function bindEvents() {
+            const canvas = renderer.domElement;
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                updatePixelRatio();
+            });
+
+            // Pointer Orbit
+            canvas.addEventListener('pointerdown', (e) => {
+                state.isDragging = true;
+                state.lastPointerX = e.clientX;
+                state.lastPointerY = e.clientY;
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!state.isDragging) return;
+                const dx = e.clientX - state.lastPointerX;
+                const dy = e.clientY - state.lastPointerY;
+                state.lastPointerX = e.clientX;
+                state.lastPointerY = e.clientY;
+
+                state.targetTheta -= dx * 0.005;
+                state.targetPhi = THREE.MathUtils.clamp(state.targetPhi - dy * 0.005, 0.15, Math.PI - 0.15);
+            });
+
+            window.addEventListener('pointerup', () => {
+                state.isDragging = false;
+            });
+
+            // Logarithmic Wheel Zoom
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                state.isTouring = false;
+                syncTourButtonUI();
+                state.zoomVelocity += e.deltaY * 0.00018;
+            }, { passive: false });
+
+            // Keyboard Free-Fly Listeners
+            window.addEventListener('keydown', (e) => {
+                if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                    e.preventDefault();
+                }
+                state.keys[e.code] = true;
+            });
+            window.addEventListener('keyup', (e) => {
+                state.keys[e.code] = false;
+            });
+
+            // Scrubber Bar
+            const scrubber = document.getElementById('scale-scrubber');
+            if (scrubber) {
+                scrubber.addEventListener('input', (e) => {
+                    state.isTouring = false;
+                    syncTourButtonUI();
+                    state.scaleT = parseFloat(e.target.value) / 1000;
+                });
+            }
+
+            // Waypoint Buttons
+            document.querySelectorAll('.waypoint-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.isTouring = false;
+                    syncTourButtonUI();
+                    state.scaleT = parseFloat(btn.getAttribute('data-scale'));
+                });
+            });
+
+            // Beyond-Horizon Theory / Topology Switcher
+            document.querySelectorAll('.theory-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.activeTheory = btn.getAttribute('data-theory');
+                    updateTheoryVisibility();
+                    // Automatically zoom past the CMB horizon if user is too close
+                    if (state.scaleT < 0.72) {
+                        state.scaleT = 0.88;
+                        state.isTouring = false;
+                        syncTourButtonUI();
+                    }
+                });
+            });
+
+            // Guided Tour Toggle
+            const btnTour = document.getElementById('btn-tour');
+            if (btnTour) {
+                btnTour.addEventListener('click', () => {
+                    state.isTouring = !state.isTouring;
+                    syncTourButtonUI();
+                });
+            }
+
+            // Collapsible Controls Panel
+            const toggleBtn = document.getElementById('toggle-controls-btn');
+            const controlsBody = document.getElementById('controls-body');
+            const chevron = document.getElementById('controls-chevron');
+            if (toggleBtn && controlsBody && chevron) {
+                toggleBtn.addEventListener('click', () => {
+                    controlsBody.classList.toggle('controls-collapsed');
+                    chevron.classList.toggle('rotate-180');
+                });
+            }
+
+            // Sliders
+            const sliderCmb = document.getElementById('slider-cmb');
+            if (sliderCmb) {
+                sliderCmb.addEventListener('input', (e) => {
+                    const v = parseInt(e.target.value, 10);
+                    state.cmbOpacity = v / 100;
+                    const val = document.getElementById('val-cmb');
+                    if (val) val.textContent = `${v}%`;
+                });
+            }
+            const sliderWeb = document.getElementById('slider-web');
+            if (sliderWeb) {
+                sliderWeb.addEventListener('input', (e) => {
+                    const v = parseInt(e.target.value, 10);
+                    state.webIntensity = v / 100;
+                    const val = document.getElementById('val-web');
+                    if (val) val.textContent = `${v}%`;
+                });
+            }
+            const sliderGlow = document.getElementById('slider-glow');
+            if (sliderGlow) {
+                sliderGlow.addEventListener('input', (e) => {
+                    const v = parseInt(e.target.value, 10);
+                    state.glowIntensity = v / 100;
+                    const val = document.getElementById('val-glow');
+                    if (val) val.textContent = `${v}%`;
+                });
+            }
+            const sliderSpeed = document.getElementById('slider-speed');
+            if (sliderSpeed) {
+                sliderSpeed.addEventListener('input', (e) => {
+                    const v = parseInt(e.target.value, 10) / 10;
+                    state.simSpeed = v;
+                    const val = document.getElementById('val-speed');
+                    if (val) val.textContent = `${v.toFixed(1)}×`;
+                });
+            }
+
+            // Toggle Buttons
+            const btnOrbit = document.getElementById('btn-orbit');
+            if (btnOrbit) {
+                btnOrbit.addEventListener('click', (e) => {
+                    state.autoOrbit = !state.autoOrbit;
+                    e.currentTarget.textContent = `Auto-Orbit: ${state.autoOrbit ? 'ON' : 'OFF'}`;
+                    e.currentTarget.classList.toggle('border-sky-400/40', state.autoOrbit);
+                    e.currentTarget.classList.toggle('bg-sky-500/20', state.autoOrbit);
+                });
+            }
+            const btnDpi = document.getElementById('btn-dpi');
+            if (btnDpi) {
+                btnDpi.addEventListener('click', (e) => {
+                    state.highDPI = !state.highDPI;
+                    updatePixelRatio();
+                    e.currentTarget.textContent = `4K High-DPI: ${state.highDPI ? 'ON' : 'OFF'}`;
+                });
+            }
+        }
+
+        function syncTourButtonUI() {
+            const playIcon = document.getElementById('tour-icon-play');
+            const pauseIcon = document.getElementById('tour-icon-pause');
+            const label = document.getElementById('tour-label');
+            if (playIcon) playIcon.classList.toggle('hidden', state.isTouring);
+            if (pauseIcon) pauseIcon.classList.toggle('hidden', !state.isTouring);
+            if (label) label.textContent = state.isTouring ? 'Pause Tour' : 'Guided Tour';
+        }
+
+        // Launch simulation after window load
+        window.onload = init;
+    </script>
+</body>
+</html>
