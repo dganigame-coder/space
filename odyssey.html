@@ -57,11 +57,12 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div id="flash" style="position:fixed;inset:0;background:#ff3a1a;opacity:0;pointer-events:none;transition:opacity .6s;z-index:7"></div>
 <div class="p" id="help">
 <b>FLIGHT</b> click = capture mouse · mouse = pitch/yaw · Q/E roll · W/S throttle · Shift boost · Space brake · A/D strafe · R/F up/down · wheel = max speed<br>
-<b>NAV</b> 1–9 / Tab warp · Y fly home · <b>G land / take off</b> · T tour · C camera · L assist<br><b>HUD</b> U cycle flight HUD (off / cockpit / always) · alerts show automatically<br><b>SKY</b> B constellations · [ ] time speed · \ back to now<br>
+<b>NAV</b> 1–9 / Tab warp · Y fly home · <b>G land / take off</b> · T tour · C camera · L assist<br><b>HUD</b> C = cockpit view (flight HUD shows only inside the ship) · U HUD on/off · alerts show automatically<br><b>SKY</b> B constellations · [ ] time speed · \ back to now<br>
 <b>EVA</b> land (G) then <b>V</b> = walk · WASD · Space jump · Shift run · C camera<br><b>SOUND</b> M mute · N voice narration<br><b>VIEW</b> K quality (to 4K) · P screenshot · H hide HUD · F fullscreen
 </div>
 <div class="p" id="card"></div>
 <div id="labels"></div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:20;background:rgba(120,10,10,.92);color:#fff;font:11px ui-monospace,monospace;padding:8px 10px;border-radius:6px;max-height:40vh;overflow:auto;white-space:pre-wrap;pointer-events:auto"></div>
 <div id="touch">
  <div id="tbtn">TARGETS</div>
  <div id="joy"><i id="knob"></i></div>
@@ -90,8 +91,12 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const V3=THREE.Vector3,Q=THREE.Quaternion,M4=THREE.Matrix4,clamp=THREE.MathUtils.clamp;
 const UNIT_KM=63.71,C_KMS=299792,AMP=0.012;
 const $=id=>document.getElementById(id);
-const VERSION='3.1.1';
+const VERSION='3.1.5';
 const CHANGELOG=[
+ ['3.1.5','Safe mode: add ?lite=1 to the page address to disable ground terrain, ground imagery, trees/rocks and walking people if your GPU struggles or a shader fails'],
+ ['3.1.4','On-screen error reporter (red box) with version, shader compile errors and runtime errors; the render loop now survives a failing frame'],
+ ['3.1.3','Flight HUD now shows only inside the cockpit view, never in the external ship view'],
+ ['3.1.2','Fixed: choosing a target (number key, Tab, list, tour, home/sites) while the astronaut is walking now returns the astronaut to the ship before warping'],
  ['3.1.1','Imagery attribution added (Sentinel-2 cloudless by EOX, NASA GIBS, NASA Moon/Mars Trek)'],
  ['3.1.0','Ground realism: Sentinel-2 satellite imagery at ground level (forests, fields, towns, roads), smooth coastlines (no pixel steps), forest/rock/crystal instancing, walking people and animals on Earth, Apollo 11 and Perseverance sites; ship alerts; flight HUD with horizon, heading, flight-path marker'],
  ['3.0.5','Landing fixes: terrain mesh no longer re-meshes every frame (shimmer), ground no longer rises as you descend, ship now moves with the Moon/planet and co-rotates near the surface (no drifting)'],
@@ -102,12 +107,20 @@ const CHANGELOG=[
  ['3.0.0','Real star catalog + constellations, real planet/Moon/Sun positions, NASA Moon/Mars/Earth imagery, all rocky worlds landable, home landing, time control']];
 document.title+=' · v'+VERSION;
 console.info('%cODYSSEY v'+VERSION,'color:#6fb4ff;font-weight:bold');console.table(CHANGELOG.map(c=>({version:c[0],change:c[1]})));
-$('ver').textContent='v'+VERSION;$('verBig').textContent='VERSION '+VERSION;
+$('ver').textContent='v'+VERSION;
+const errBox=$('err');let errCount=0,errLast='';
+function reportErr(e){const m=(e&&e.message?e.message:String(e)),st=(e&&e.stack?String(e.stack).split('\n').slice(0,4).join('\n'):'');
+ if(m===errLast){errCount++;return;}errLast=m;errCount=1;
+ errBox.style.display='block';errBox.textContent='ODYSSEY v'+VERSION+' — ERROR (tap to hide)\n'+m+'\n'+st;console.error(e);}
+errBox.addEventListener('pointerdown',()=>{errBox.style.display='none';});
+addEventListener('error',ev=>reportErr(ev.error||ev.message));addEventListener('unhandledrejection',ev=>reportErr(ev.reason));$('verBig').textContent='VERSION '+VERSION;
 const MOBILE=matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
 document.body.classList.toggle('mobile',MOBILE);
 const OCT=MOBILE?4:6;
+const LITE=/lite/.test(typeof location!=='undefined'?location.search:'');
 const canvas=$('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false});
+renderer.debug.onShaderError=(gl,prog,vs,fs)=>{reportErr(new Error('SHADER COMPILE: '+((gl.getShaderInfoLog(vs)||'')+' '+(gl.getShaderInfoLog(fs)||'')+' '+(gl.getProgramInfoLog(prog)||'')).slice(0,500)));};
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.3,400000);
@@ -549,7 +562,7 @@ const wh=add({id:'wh',name:'NOVA-GATE (WHITE HOLE, HYPOTHETICAL)',kind:'wh',pos:
  const pts=new THREE.Points(pg,new THREE.ShaderMaterial({vertexShader:PART_VS,fragmentShader:PART_FS,uniforms:{uTime:U.uTime,uPx:U.uPx,uR:{value:wh.R}},...additive}));
  pts.frustumCulled=false;g.add(pts);scene.add(g);wh.obj=g;}
 bodies.forEach((b,i)=>{b.key=i+1;b.mesh=b.obj.userData.m;});
-bodies.filter(b=>b.land).forEach(b=>makeTerrain(b,b.haze?b.haze[0]:0,b.haze?b.haze[1]:0));
+if(!LITE)bodies.filter(b=>b.land).forEach(b=>makeTerrain(b,b.haze?b.haze[0]:0,b.haze?b.haze[1]:0));
 function updateEphemeris(){
  const olds=bodies.map(b=>b.pos.clone());
  const jd=simMs/86400000+2440587.5,T=(jd-2451545)/36525,d=jd-2451545,e=helio('earth',T);
@@ -704,6 +717,8 @@ const fmtKm=u=>{const k=u*UNIT_KM;return k<1?(k*1000).toFixed(0)+' m':k<1e4?k.to
 const fmtV=u=>{const k=u*UNIT_KM,c=k/C_KMS;return c>.01?c.toFixed(2)+' c':k<1e5?k.toFixed(1)+' km/s':(k/1e3).toFixed(0)+' Mm/s';};
 function showCard(b,txt){try{Snd.say(txt?txt.replace(/<[^>]+>/g,'. '):b.name+'. '+b.desc);}catch(e){}const c=$('card');c.innerHTML=txt?txt:'<h3>'+b.name+'</h3>'+b.desc;c.style.opacity=1;clearTimeout(showCard.t);showCard.t=setTimeout(()=>c.style.opacity=0,txt?3500:10000);}
 function startWarp(b,dest,thenLand){
+ if(eva.on){exitEVA(true);}
+ if(nav.mode==='crashed')return;
  Snd.warpStart();nav.mode='warp';nav.target=b;nav.t=0;nav.from.copy(ship.position);nav.to.copy(dest||orbitPos(b,0));nav.thenLand=!!thenLand;
  const d=nav.from.distanceTo(nav.to);nav.dur=clamp(2.5+1.6*Math.log10(1+d/50),3,12);
  nav.qF.copy(ship.quaternion);nav.qT.copy(lookQ(nav.from,nav.to));nav.qE.copy(lookQ(nav.to,b.pos));
@@ -734,7 +749,7 @@ canvas.addEventListener('click',()=>{if(started&&!locked&&!MOBILE)canvas.request
 document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===canvas);
 addEventListener('mousemove',e=>{if(locked&&nav.mode!=='warp'){md.x+=e.movementX;md.y+=e.movementY;if(nav.mode!=='manual'&&nav.mode!=='landed'&&Math.abs(e.movementX)+Math.abs(e.movementY)>2)cancelAuto();}});
 addEventListener('wheel',e=>{maxExp=clamp(maxExp-Math.sign(e.deltaY)*.1,-1.5,4.3);});
-const doAction={hud:()=>{hudMode=(hudMode+1)%3;},eva:()=>toggleEVA(),land:tryLand,cam:()=>camMode=(camMode+1)%2,qual:()=>{qMode=(qMode+1)%4;applyQuality();}};
+const doAction={hud:()=>{hudMode=(hudMode+1)%2;},eva:()=>toggleEVA(),land:tryLand,cam:()=>camMode=(camMode+1)%2,qual:()=>{qMode=(qMode+1)%4;applyQuality();}};
 addEventListener('keydown',e=>{
  if(!started)return;const k=e.code;keys[k]=true;
  if(k.startsWith('Digit')){const i=+k.slice(5);if(i>=1&&i<=bodies.length){nav.tour=false;startWarp(bodies[i-1]);}}
@@ -1056,10 +1071,10 @@ placeSite(bodies.find(b=>b.id==='mars'),SITES[2].lat,SITES[2].lon,buildRover());
 
 
 /* ================= SHIP ALERTS + FLIGHT HUD ================= */
-const hc=$('hud2d'),hx=hc.getContext('2d');let hudMode=2,alarmL2=false,lastAlertSig='';
+const hc=$('hud2d'),hx=hc.getContext('2d');let hudMode=1,alarmL2=false,lastAlertSig='';
 function sizeHud(){const d=Math.min(devicePixelRatio,1.5);hc.width=Math.round(innerWidth*d);hc.height=Math.round(innerHeight*d);hx.setTransform(d,0,0,d,0,0);}
 addEventListener('resize',sizeHud);sizeHud();
-addEventListener('keydown',e=>{if(started&&e.code==='KeyU'){hudMode=(hudMode+1)%3;showCard(null,'<h3>FLIGHT HUD: '+['OFF','COCKPIT ONLY','ALWAYS'][hudMode]+'</h3>');}});
+addEventListener('keydown',e=>{if(started&&e.code==='KeyU'){hudMode=(hudMode+1)%2;showCard(null,'<h3>FLIGHT HUD: '+['OFF','ON (COCKPIT VIEW ONLY)'][hudMode]+'</h3>');}});
 const hv=new V3();
 function toScr(dir){hv.copy(dir).multiplyScalar(1000).add(camera.position).project(camera);if(hv.z>1||hv.z<-1)return null;return [(hv.x*.5+.5)*innerWidth,(-hv.y*.5+.5)*innerHeight];}
 function drawHUD(near){
@@ -1233,7 +1248,9 @@ const BRIGHT=[['SIRIUS',101.287,-16.716],['CANOPUS',95.988,-52.696],['ARCTURUS',
 
 const clock=new THREE.Clock();let hudT=0,elapsed=0;
 function frame(){
- requestAnimationFrame(frame);
+ requestAnimationFrame(frame);try{frameInner();}catch(e){reportErr(e);}
+}
+function frameInner(){
  const dt=Math.min(clock.getDelta(),.05);elapsed+=dt;U.uTime.value=elapsed;simMs+=dt*1000*simRate;updateEphemeris();
  for(const b of bodies)if(b.obj.userData.spin)for(const [m,s] of b.obj.userData.spin)m.rotation.y+=s*dt*.1;
  scene.updateMatrixWorld();
@@ -1311,7 +1328,7 @@ function frame(){
  detUpdate((eva.on?eva.pos:ship.position).distanceTo(earth.pos)-earth.R,eva.on?eva.pos:ship.position);
  {const focus=eva.on?eva.pos:ship.position;
   for(const b of bodies){if(!b.land||!b.mesh)continue;const altS=focus.distanceTo(b.pos)-b.R;
-   if(altS<b.R*.04){b.mesh.updateWorldMatrix(true,false);const fl=b.mesh.worldToLocal(focus.clone()).normalize();updateLife(b,fl);if(b===earth)updateNPC(dt,fl);}
+   if(!LITE&&altS<b.R*.04){b.mesh.updateWorldMatrix(true,false);const fl=b.mesh.worldToLocal(focus.clone()).normalize();updateLife(b,fl);if(b===earth)updateNPC(dt,fl);}
    else{if(b.life)b.life.g.visible=false;if(b===earth&&NPC.length)hideNPC();}}}
  /* camera */
  const thrustVis=clamp(nav.mode==='manual'||nav.mode==='warp'?throttle:Math.max(.08,throttle),0,1);
