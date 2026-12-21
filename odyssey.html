@@ -102,12 +102,17 @@ const FALLBACK=[
  {pl_name:'HD 189733 b',hostname:'HD 189733',sy_dist:19.8,pl_rade:12.6,pl_bmasse:360,pl_eqt:1200,disc_year:2005,discoverymethod:'Transit',st_teff:4939,st_rad:.78,ra:300.182,dec:22.710,_fb:1}];
 async function loadExo(){
  const q="select pl_name,hostname,ra,dec,sy_dist,pl_rade,pl_bmasse,pl_eqt,disc_year,discoverymethod,st_teff,st_rad from pscomppars where pl_name in ('TRAPPIST-1 e','55 Cnc e','HD 189733 b')";
- const url='https://exoplanetarchive.ipac.caltech.edu/TAP/sync?format=json&query='+encodeURIComponent(q);
- const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),7000);
- try{const r=await fetch(url,{signal:ctl.signal});if(!r.ok)throw 0;const j=await r.json();clearTimeout(to);
-  const out=['TRAPPIST-1 e','55 Cnc e','HD 189733 b'].map((n,i)=>{const row=j.find(x=>x.pl_name===n);return row?{...FALLBACK[i],...Object.fromEntries(Object.entries(row).filter(e=>e[1]!=null)),_fb:0}:FALLBACK[i];});
-  return {rows:out,live:out.some(o=>!o._fb)};}
- catch(e){clearTimeout(to);return {rows:FALLBACK,live:false};}
+ const url='https://exoplanetarchive.ipac.caltech.edu/TAP/sync?format=json&query='+encodeURIComponent(q),enc=encodeURIComponent(url);
+ const routes=['https://corsproxy.io/?url='+enc,'https://api.allorigins.win/raw?url='+enc,url];
+ for(const u of routes){
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),7000);
+  try{const r=await fetch(u,{signal:ctl.signal});if(!r.ok)throw 0;const j=await r.json();clearTimeout(to);
+   if(!Array.isArray(j)||!j.length)throw 0;
+   const out=['TRAPPIST-1 e','55 Cnc e','HD 189733 b'].map((n,i)=>{const row=j.find(x=>x.pl_name===n);return row?{...FALLBACK[i],...Object.fromEntries(Object.entries(row).filter(e=>e[1]!=null)),_fb:0}:FALLBACK[i];});
+   return {rows:out,live:out.some(o=>!o._fb)};}
+  catch(e){clearTimeout(to);}
+ }
+ return {rows:FALLBACK,live:false};
 }
 $('status').textContent='Querying NASA Exoplanet Archive (TAP)…';
 const EXO=await loadExo();
@@ -411,7 +416,7 @@ function atmo(R,ratio,col,col2,pw,int,mode,useSun=1,su=U.uSunDir){
  uniforms:{uSunDir:su,uCol:{value:new THREE.Color(col)},uCol2:{value:new THREE.Color(col2)},uRatio:{value:ratio},uPow:{value:pw},uInt:{value:int},uMode:{value:mode},uUseSun:{value:useSun}}}));
 }
 function makePlanet(o){
- const g=new THREE.Group(),spinners=[],su=o.sunU||su;
+ const g=new THREE.Group(),spinners=[],su=o.sunU||U.uSunDir;
  const m=new THREE.Mesh(new THREE.SphereGeometry(1,MOBILE?96:192,MOBILE?64:128),new THREE.ShaderMaterial({vertexShader:PLANET_VS,fragmentShader:PLANET_FS,defines:{OCT},
   uniforms:{uSunDir:su,uTime:U.uTime,uType:{value:o.type},uSeed:{value:o.seed},uBands:{value:o.bands||14},uHasTex:o.texHas||{value:0},uTex:o.texU||{value:null},
   uC1:{value:new THREE.Color(o.c1||0xffffff)},uC2:{value:new THREE.Color(o.c2||0x888888)},uC3:{value:new THREE.Color(o.c3||0x444444)},uC4:{value:new THREE.Color(o.c4||0xaa4422)}}}));
