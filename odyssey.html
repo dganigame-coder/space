@@ -84,8 +84,9 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const V3=THREE.Vector3,Q=THREE.Quaternion,M4=THREE.Matrix4,clamp=THREE.MathUtils.clamp;
 const UNIT_KM=63.71,C_KMS=299792,AMP=0.012;
 const $=id=>document.getElementById(id);
-const VERSION='3.0.4';
+const VERSION='3.0.5';
 const CHANGELOG=[
+ ['3.0.5','Landing fixes: terrain mesh no longer re-meshes every frame (shimmer), ground no longer rises as you descend, ship now moves with the Moon/planet and co-rotates near the surface (no drifting)'],
  ['3.0.4','Landing assessment: live landing panel (altitude, vertical/horizontal speed, slope, surface, tilt, hull), SAFE / HARD / CRASH verdict, crash + respawn, hull damage and field repair'],
  ['3.0.3','Version number shown in the page; exoplanet relays changed (corsproxy.io removed); EXO_LIVE / EXO_PROXY options'],
  ['3.0.2','CORS relay attempts for the NASA Exoplanet Archive'],
@@ -529,6 +530,7 @@ const wh=add({id:'wh',name:'NOVA-GATE (WHITE HOLE, HYPOTHETICAL)',kind:'wh',pos:
 bodies.forEach((b,i)=>{b.key=i+1;b.mesh=b.obj.userData.m;});
 bodies.filter(b=>b.land).forEach(b=>makeTerrain(b,b.haze?b.haze[0]:0,b.haze?b.haze[1]:0));
 function updateEphemeris(){
+ const olds=bodies.map(b=>b.pos.clone());
  const jd=simMs/86400000+2440587.5,T=(jd-2451545)/36525,d=jd-2451545,e=helio('earth',T);
  sunDir.copy(eq2scene(-e[0],-e[1],-e[2]).normalize());
  sunB.pos.copy(sunDir).multiplyScalar(150000);sunB.obj.position.copy(sunB.pos);
@@ -538,7 +540,9 @@ function updateEphemeris(){
  const gm=((280.46061837+360.98564736629*d)%360)*D2R;earth.mesh.rotation.y=gm;
  if(earth.obj.userData.clouds)earth.obj.userData.clouds.rotation.y=gm+((simMs/1000)%1e6)*2e-6;
  moon.mesh.rotation.y=Math.atan2(moon.pos.z,-moon.pos.x);
+ if(nav.mode!=='warp')bodies.forEach((b,i)=>{const dl=tmpD.copy(b.pos).sub(olds[i]);if(dl.lengthSq()>0&&ship.position.distanceTo(olds[i])<b.R*8){ship.position.add(dl);lastPos.add(dl);}});
 }
+const tmpD=new V3(),_wq=new Q(),_dq=new Q();
 
 /* ================= ship ================= */
 const ship=new THREE.Group();scene.add(ship);
@@ -656,7 +660,7 @@ const _l=new V3();
 function groundR(b,pos){
  if(b.land){const dist=pos.distanceTo(b.pos),altS=dist-b.R;
   if(altS<b.R*.6){b.mesh.updateWorldMatrix(true,false);_l.copy(pos);b.mesh.worldToLocal(_l).normalize();
-   const f=sst(b.R*.6,b.R*.2,altS)*0+(1-sst(b.R*.2,b.R*.6,altS));return b.R*(1+AMP*f*terrainJS(b,_l.x,_l.y,_l.z)+3e-6);}
+   const f=1-sst(b.R*.45,b.R*.6,altS);return b.R*(1+AMP*f*terrainJS(b,_l.x,_l.y,_l.z)+3e-6);}
   return b.R;}
  if(b.kind==='bh')return b.rs*3;if(b.kind==='wh')return b.R*1.3;if(b.kind==='star')return b.R*1.01;return b.R*1.01+3;}
 
@@ -743,9 +747,11 @@ function lens(b,sign){
 function updateTerrain(b,altS){
  const p=b.patch;if(!p)return;const vis=altS<b.R*.6;p.visible=vis;if(!vis)return;
  b.mesh.updateWorldMatrix(true,false);const c=_l.copy(eva.on?eva.pos:ship.position);b.mesh.worldToLocal(c).normalize();
+ const extRaw=clamp(altS/b.R*2.2+.05,.05,.7),ext=Math.min(.8,.05*Math.pow(2,Math.ceil(Math.log2(extRaw/.05)-1e-6))),q=eva.on?ext/512:ext/48;
+ {let lat=Math.asin(clamp(c.y,-1,1)),lon=Math.atan2(c.z,c.x);lat=Math.round(lat/q)*q;lon=Math.round(lon/q)*q;c.set(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));}
  const u=Math.abs(c.y)>.99?new V3(1,0,0):new V3(0,1,0),T=new V3().crossVectors(u,c).normalize(),B=new V3().crossVectors(c,T);
  const U2=p.material.uniforms;U2.uC.value.copy(c);U2.uT.value.copy(T);U2.uB.value.copy(B);
- U2.uExt.value=clamp(altS/b.R*2.2+.05,.05,.7);U2.uAmp.value=AMP*(1-sst(b.R*.2,b.R*.6,altS));
+ U2.uExt.value=ext;U2.uAmp.value=AMP*(1-sst(b.R*.45,b.R*.6,altS));
 }
 
 
@@ -998,6 +1004,10 @@ function frame(){
  const dt=Math.min(clock.getDelta(),.05);elapsed+=dt;U.uTime.value=elapsed;simMs+=dt*1000*simRate;updateEphemeris();
  for(const b of bodies)if(b.obj.userData.spin)for(const [m,s] of b.obj.userData.spin)m.rotation.y+=s*dt*.1;
  scene.updateMatrixWorld();
+ for(const b of bodies){if(!b.mesh||!b.land)continue;b.mesh.getWorldQuaternion(_wq);
+  if(b._wq&&(nav.mode==='manual'||nav.mode==='land')&&ship.position.distanceTo(b.pos)<b.R*1.06){const before=ship.position.clone();
+   _dq.copy(_wq).multiply(b._wq.clone().invert());ship.position.sub(b.pos).applyQuaternion(_dq).add(b.pos);lastPos.add(ship.position.clone().sub(before));}
+  b._wq=(b._wq||new Q()).copy(_wq);}
  let near=nearest();
  const targetSc=clamp(near.alt/25,.03,1);sc+=(targetSc-sc)*(1-Math.exp(-dt*6));if(targetSc>sc)sc=Math.min(sc,targetSc);
  clear=.55*sc;ship.scale.setScalar(sc);
