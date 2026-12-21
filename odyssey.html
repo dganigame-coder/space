@@ -100,10 +100,12 @@ const FALLBACK=[
  {pl_name:'TRAPPIST-1 e',hostname:'TRAPPIST-1',sy_dist:12.4,pl_rade:.92,pl_bmasse:.69,pl_eqt:250,disc_year:2017,discoverymethod:'Transit',st_teff:2566,st_rad:.12,ra:346.622,dec:-5.041,_fb:1},
  {pl_name:'55 Cnc e',hostname:'55 Cnc',sy_dist:12.6,pl_rade:1.9,pl_bmasse:8,pl_eqt:1958,disc_year:2004,discoverymethod:'Radial Velocity',st_teff:5196,st_rad:.94,ra:133.149,dec:28.330,_fb:1},
  {pl_name:'HD 189733 b',hostname:'HD 189733',sy_dist:19.8,pl_rade:12.6,pl_bmasse:360,pl_eqt:1200,disc_year:2005,discoverymethod:'Transit',st_teff:4939,st_rad:.78,ra:300.182,dec:22.710,_fb:1}];
+/* Set EXO_PROXY to your own CORS relay (e.g. a Cloudflare Worker URL ending in ?url=) for reliable live data; set EXO_LIVE=false to skip the network query. */
+const EXO_LIVE=true,EXO_PROXY='';
 async function loadExo(){
  const q="select pl_name,hostname,ra,dec,sy_dist,pl_rade,pl_bmasse,pl_eqt,disc_year,discoverymethod,st_teff,st_rad from pscomppars where pl_name in ('TRAPPIST-1 e','55 Cnc e','HD 189733 b')";
  const url='https://exoplanetarchive.ipac.caltech.edu/TAP/sync?format=json&query='+encodeURIComponent(q),enc=encodeURIComponent(url);
- const routes=['https://corsproxy.io/?url='+enc,'https://api.allorigins.win/raw?url='+enc,url];
+ const routes=!EXO_LIVE?[]:EXO_PROXY?[EXO_PROXY+enc]:['https://api.allorigins.win/raw?url='+enc,'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(url)];
  for(const u of routes){
   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),7000);
   try{const r=await fetch(u,{signal:ctl.signal});if(!r.ok)throw 0;const j=await r.json();clearTimeout(to);
