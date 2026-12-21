@@ -37,6 +37,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #env{left:14px;top:112px;font-size:11px;min-width:250px;max-width:310px;display:none}#env small{color:#8fb0d4;font-size:10px;line-height:1.3;display:block;margin-top:3px}#env .w{color:#ff9a6a}
 .mobile #env{left:8px;top:150px;font-size:10px;padding:6px 9px;max-width:58vw;min-width:0}
 #tg{max-height:72vh;overflow-y:auto;pointer-events:auto}
+#land{left:14px;bottom:190px;font-size:11px;min-width:230px}#land b.v{font-size:12px;letter-spacing:.1em}
+.mobile #land{left:8px;bottom:auto;top:330px;font-size:10px;padding:6px 9px;min-width:0}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 </head><body>
@@ -46,6 +48,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div class="p" id="tel"></div>
 <div class="p" id="tg"></div>
 <div class="p" id="env"></div>
+<div class="p" id="land" style="display:none"></div>
+<div id="flash" style="position:fixed;inset:0;background:#ff3a1a;opacity:0;pointer-events:none;transition:opacity .6s;z-index:7"></div>
 <div class="p" id="help">
 <b>FLIGHT</b> click = capture mouse · mouse = pitch/yaw · Q/E roll · W/S throttle · Shift boost · Space brake · A/D strafe · R/F up/down · wheel = max speed<br>
 <b>NAV</b> 1–9 / Tab warp · Y fly home · <b>G land / take off</b> · T tour · C camera · L assist<br><b>SKY</b> B constellations · [ ] time speed · \ back to now<br>
@@ -80,8 +84,9 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const V3=THREE.Vector3,Q=THREE.Quaternion,M4=THREE.Matrix4,clamp=THREE.MathUtils.clamp;
 const UNIT_KM=63.71,C_KMS=299792,AMP=0.012;
 const $=id=>document.getElementById(id);
-const VERSION='3.0.3';
+const VERSION='3.0.4';
 const CHANGELOG=[
+ ['3.0.4','Landing assessment: live landing panel (altitude, vertical/horizontal speed, slope, surface, tilt, hull), SAFE / HARD / CRASH verdict, crash + respawn, hull damage and field repair'],
  ['3.0.3','Version number shown in the page; exoplanet relays changed (corsproxy.io removed); EXO_LIVE / EXO_PROXY options'],
  ['3.0.2','CORS relay attempts for the NASA Exoplanet Archive'],
  ['3.0.1','Fixed crash "Cannot access su before initialization" in makePlanet'],
@@ -664,7 +669,7 @@ const nav={mode:'orbit',target:earth,t:0,dur:1,from:new V3(),to:new V3(),qF:new 
 ship.position.copy(orbitPos(earth,0));ship.quaternion.copy(lookQ(ship.position,earth.pos));
 const camQ=ship.quaternion.clone();
 let throttle=0,speed=0,maxExp=2.3,assist=true,camMode=0,started=false,lastPos=ship.position.clone(),vis=0,sc=1,skyDim=1,clear=.5;
-const keys={},joy={x:0,y:0};let md={x:0,y:0},locked=false,shot=false;
+const shipVel=new V3(),keys={},joy={x:0,y:0};let md={x:0,y:0},locked=false,shot=false;
 const fmtKm=u=>{const k=u*UNIT_KM;return k<1?(k*1000).toFixed(0)+' m':k<1e4?k.toFixed(1)+' km':k<1e8?(k/1e6).toFixed(2)+' M km':(k/1.496e8).toFixed(3)+' AU';};
 const fmtV=u=>{const k=u*UNIT_KM,c=k/C_KMS;return c>.01?c.toFixed(2)+' c':k<1e5?k.toFixed(1)+' km/s':(k/1e3).toFixed(0)+' Mm/s';};
 function showCard(b,txt){try{Snd.say(txt?txt.replace(/<[^>]+>/g,'. '):b.name+'. '+b.desc);}catch(e){}const c=$('card');c.innerHTML=txt?txt:'<h3>'+b.name+'</h3>'+b.desc;c.style.opacity=1;clearTimeout(showCard.t);showCard.t=setTimeout(()=>c.style.opacity=0,txt?3500:10000);}
@@ -681,7 +686,7 @@ function nearest(){let best=null,bd=1e18,alt=1e18;
  for(const b of bodies){const d=ship.position.distanceTo(b.pos),a=d-groundR(b,ship.position);if(a<alt){alt=a;best=b;bd=d;}}
  return {b:best,alt,d:bd};}
 function tryLand(){
- if(nav.mode==='landed'){if(eva.on){showCard(null,'<h3>EXIT EVA FIRST</h3>Walk back to the ship and press V.');return;}takeoff();return;}if(nav.mode==='warp')return;
+ if(nav.mode==='landed'){if(eva.on){showCard(null,'<h3>EXIT EVA FIRST</h3>Walk back to the ship and press V.');return;}takeoff();return;}if(nav.mode==='warp'||nav.mode==='crashed')return;
  const n=nearest();
  if(n.b&&n.b.land&&n.d-n.b.R<n.b.R*3){Snd.ui();nav.mode='land';nav.target=n.b;nav.tour=false;$('mode').textContent='LANDING · '+n.b.name;showCard(null,'<h3>DESCENT</h3>Auto-landing on '+n.b.name+'. Move any control to abort.');}
  else showCard(null,'<h3>NO LANDING ZONE</h3>Fly within 3 radii of a rocky body (Earth, Moon, rocky exoplanets), then press G.');
@@ -789,6 +794,41 @@ function envPanel(fb,focus,altKm){
  let ll='';if(fb.mesh){const l=fb.mesh.worldToLocal(focus.clone()).normalize();const lat=Math.asin(clamp(l.y,-1,1))*57.2958,lon=((Math.atan2(l.z,-l.x)*57.2958-180+540)%360)-180;
   ll='<br>POSITION '+Math.abs(lat).toFixed(2)+'°'+(lat>=0?'N':'S')+' '+Math.abs(lon).toFixed(2)+'°'+(lon>=0?'E':'W');}
  return {r,g,sd,elevKm,html:'<b>ENVIRONMENT · '+fb.name+'</b><br>PRESSURE '+r.P+'<br>TEMP '+fmtT(r.T)+'<br>GRAVITY '+g.toFixed(2)+' m/s² ('+(g/9.81).toFixed(2)+' g)<br>SUN ELEV '+(Math.asin(clamp(sd,-1,1))*57.296).toFixed(0)+'°'+ll};}
+
+let hull=100,lastImpactT=0,boomT=-1;const boomPos=new V3();
+const boomM=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),new THREE.MeshBasicMaterial({color:new THREE.Color(1,.55,.2).multiplyScalar(4),transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+boomM.visible=false;scene.add(boomM);
+function siteInfo(b,pos){
+ b.mesh.updateWorldMatrix(true,false);
+ const l=b.mesh.worldToLocal(pos.clone()).normalize(),fa=frameAt(l),e=Math.max(.06/b.R,2e-6),gr=surfR(b,l);
+ const h=v=>surfR(b,v.normalize());
+ const dE=(h(l.clone().addScaledVector(fa.E,e))-h(l.clone().addScaledVector(fa.E,-e)))/(2*e*gr);
+ const dN=(h(l.clone().addScaledVector(fa.N,e))-h(l.clone().addScaledVector(fa.N,-e)))/(2*e*gr);
+ const slope=Math.atan(Math.hypot(dE,dN))*57.2958,water=b.id==='earth'&&terrainJS(b,l.x,l.y,l.z)<1e-4;
+ const surf=water?'WATER':({0:'LAND',1:'MAGMA CRUST',2:'ICE',4:'REGOLITH',5:'BASALT'})[b.tType]||'ROCK';
+ return {slope,water,surf};}
+function assess(vm,si,tilt){let sev=0;const r=[];
+ if(vm>=9){sev=2;r.push('impact '+vm.toFixed(1)+' m/s');}else if(vm>=4){sev=1;r.push('fast '+vm.toFixed(1)+' m/s');}
+ if(si.water){sev=2;r.push('water');}
+ if(si.slope>=25){sev=2;r.push('slope '+si.slope.toFixed(0)+'°');}else if(si.slope>=12){sev=Math.max(sev,1);r.push('slope '+si.slope.toFixed(0)+'°');}
+ if(tilt>=45){sev=2;r.push('tilt '+tilt.toFixed(0)+'°');}else if(tilt>=20){sev=Math.max(sev,1);r.push('tilt '+tilt.toFixed(0)+'°');}
+ return {sev,r};}
+function landingResult(b,vm,si,tilt){
+ const a=assess(vm,si,tilt);let dmg=0;if(a.sev===2)dmg=100;else if(a.sev===1)dmg=20+Math.random()*20;
+ hull=Math.max(0,hull-dmg);
+ const detail=(a.r.length?a.r.join(' · '):'speed '+vm.toFixed(1)+' m/s')+' · slope '+si.slope.toFixed(0)+'° · tilt '+tilt.toFixed(0)+'° · '+si.surf;
+ return {crash:hull<=0,title:a.sev===0?'SMOOTH TOUCHDOWN':a.sev===1?'HARD LANDING — HULL '+hull.toFixed(0)+'%':'CRASH',msg:detail};}
+function crashShip(b,msg){
+ if(nav.mode==='crashed')return;
+ if(eva.on){eva.on=false;astro.visible=false;camMode=0;}
+ nav.mode='crashed';nav.tour=false;speed=0;throttle=0;hull=0;boomPos.copy(ship.position);boomT=0;Snd.crash();
+ $('mode').textContent='SHIP DESTROYED';$('flash').style.opacity=.9;setTimeout(()=>$('flash').style.opacity=0,300);
+ showCard(null,'<h3 style="color:#ff6a4a">CRITICAL IMPACT — SHIP DESTROYED</h3>'+msg+'<br>Respawning in orbit…');
+ setTimeout(()=>{if(nav.mode!=='crashed')return;hull=100;nav.target=b;nav.mode='orbit';nav.orbitT=0;nav.dwell=0;boomT=-1;boomM.visible=false;$('mode').textContent='AUTOPILOT · '+b.name+' (respawn)';},4500);}
+function impact(b,vrad,up){
+ const now=performance.now(),vm=vrad/M2U;if(now-lastImpactT<700||vm<.6)return;lastImpactT=now;
+ const tilt=Math.acos(clamp(new V3(0,1,0).applyQuaternion(ship.quaternion).dot(up),-1,1))*57.3,res=landingResult(b,vm,siteInfo(b,ship.position),tilt);
+ if(res.crash)crashShip(b,res.msg);else{showCard(null,'<h3>'+res.title+'</h3>'+res.msg);Snd.touch();}}
 function skyToLocal(latDeg,lonDeg){const la=latDeg*D2R,a=(lonDeg+180)*D2R;return new V3(-Math.cos(la)*Math.cos(a),Math.sin(la),Math.cos(la)*Math.sin(a));}
 function goHome(){const b=earth;b.mesh.updateWorldMatrix(true,false);const mq=b.mesh.getWorldQuaternion(new Q());
  const dW=skyToLocal(31.9714,34.7895).applyQuaternion(mq),dest=b.pos.clone().addScaledVector(dW,b.R*1.9);
@@ -926,6 +966,7 @@ const Snd=(()=>{
   touch(){thump(.9,55);burst(1.4,.15,3000,6000,'highpass');},
   liftoff(){burst(2,.3,150,2200);blip(880,.1,'triangle',.1);},
   ui(){blip(900,.07,'triangle',.08);},
+  crash(){thump(1,45);burst(2.6,.6,2500,150,'lowpass');},
   step(m){burst(m?.2:.12,m?.05:.1,m?160:600,m?80:220,'lowpass');},
   say:speak,
   toggleMute(){muted=!muted;if(master)T(master.gain,muted?0:.9,.05);return muted;},
@@ -983,10 +1024,10 @@ function frame(){
   ship.quaternion.slerp(dirQ(fd,up),1-Math.exp(-dt*3));
   speed=vd;throttle=clamp(vd/50,0,1);
   if(alt<=.01*sc+.002){
-   const r2=ship.position.clone().sub(b.pos).normalize();ship.position.copy(b.pos).addScaledVector(r2,groundR(b,ship.position)+clear);
+   const r2=ship.position.clone().sub(b.pos).normalize();const res=landingResult(b,vd/M2U,siteInfo(b,ship.position),Math.acos(clamp(new V3(0,1,0).applyQuaternion(ship.quaternion).dot(r2),-1,1))*57.3);ship.position.copy(b.pos).addScaledVector(r2,groundR(b,ship.position)+clear);
    const lv=ship.position.clone();b.mesh.worldToLocal(lv);nav.landLocal.copy(lv);
    const mq=b.mesh.getWorldQuaternion(new Q());nav.landQ.copy(mq.invert().multiply(ship.quaternion));
-   nav.mode='landed';speed=0;throttle=0;Snd.touch();$('mode').textContent='LANDED · '+b.name;showCard(null,'<h3>TOUCHDOWN</h3>'+b.name+' — look around with mouse/stick, W or G to take off.');}
+   if(res.crash){crashShip(b,res.msg);}else{nav.mode='landed';speed=0;throttle=0;Snd.touch();$('mode').textContent='LANDED · '+b.name;showCard(null,'<h3>'+res.title+'</h3>'+res.msg+' · look around with mouse/stick, W or G to take off.');}}
  }
  if(nav.mode==='landed'){
   const b=nav.target;
@@ -1001,6 +1042,8 @@ function frame(){
   nav.landLocal.copy(dirL.normalize().multiplyScalar(1));speed=0;
  }
  if(eva.on)updateEVA(dt);
+ if(nav.mode==='landed'&&hull<100)hull=Math.min(100,hull+dt*2);
+ if(boomT>=0){boomT+=dt;boomM.visible=boomT<2.2;boomM.position.copy(boomPos);boomM.scale.setScalar(Math.max(.02,sc)*(2+boomT*60));boomM.material.opacity=Math.max(0,1-boomT/2.2);}
  if(nav.mode==='manual'&&started){
   const R=dt*1.4;
   ship.rotateY(-md.x*.0022-joy.x*R);ship.rotateX(-md.y*.0022-joy.y*R);md.x=md.y=0;
@@ -1013,13 +1056,14 @@ function frame(){
   const fwd=tmp.set(0,0,-1).applyQuaternion(ship.quaternion);ship.position.addScaledVector(fwd,speed*dt);
   const sw=Math.min(mx*.3,60),st=new V3((keys.KeyD?1:0)-(keys.KeyA?1:0),(keys.KeyR?1:0)-(keys.KeyF?1:0),0).applyQuaternion(ship.quaternion);
   ship.position.addScaledVector(st,sw*dt);
+  const velv=new V3(0,0,-1).applyQuaternion(ship.quaternion).multiplyScalar(speed).addScaledVector(st,sw);
   for(const b of bodies){const r=groundR(b,ship.position)+clear,dv=tmp.copy(ship.position).sub(b.pos),d=dv.length();
-   if(d<r){ship.position.copy(b.pos).addScaledVector(dv.normalize(),r);speed*=.2;}}
+   if(d<r){const upn=dv.clone().normalize();if(b.land)impact(b,-velv.dot(upn),upn);ship.position.copy(b.pos).addScaledVector(upn,r);speed*=.2;}}
   $('mode').textContent='MANUAL FLIGHT';
  }
  near=nearest();
  {const su=near.b.sunU?near.b.sunU.value:sunDir;sunL.position.copy(su).multiplyScalar(100);}
- const real=ship.position.distanceTo(lastPos)/Math.max(dt,1e-4);lastPos.copy(ship.position);vis+=(real-vis)*(1-Math.exp(-dt*5));
+ shipVel.copy(ship.position).sub(lastPos).divideScalar(Math.max(dt,1e-4));const real=shipVel.length();lastPos.copy(ship.position);vis+=(real-vis)*(1-Math.exp(-dt*5));
  for(const b of bodies)if(b.land)updateTerrain(b,(eva.on?eva.pos:ship.position).distanceTo(b.pos)-b.R);
  /* camera */
  const thrustVis=clamp(nav.mode==='manual'||nav.mode==='warp'?throttle:Math.max(.08,throttle),0,1);
@@ -1029,10 +1073,11 @@ function frame(){
  if(eva.on){shipBody.visible=true;const up=eva.up,fp=eva.fwd.clone().multiplyScalar(Math.cos(eva.pitch)).addScaledVector(up,Math.sin(eva.pitch));
   if(camMode===1){camera.position.copy(eva.pos).addScaledVector(up,HU*.93);camera.quaternion.copy(dirQ(fp,up));astro.visible=false;}
   else{camera.position.copy(eva.pos).addScaledVector(up,HU*1.1).addScaledVector(eva.fwd,-HU*2.8);camera.quaternion.copy(lookQ(camera.position,eva.pos.clone().addScaledVector(up,HU*.8)));astro.visible=true;}}
+ if(nav.mode==='crashed')shipBody.visible=false;
  const fov=60+nav.warp*32+(keys.ShiftLeft&&nav.mode==='manual'?6:0),nr=eva.on?.003:Math.max(.008,.3*sc,Math.min(near.alt*.0008,2.5));
  if(Math.abs(fov-camera.fov)>.01||Math.abs(nr/camera.near-1)>.02){camera.fov=fov;camera.near=nr;camera.updateProjectionMatrix();}
  camera.updateMatrixWorld();camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
- flames.forEach(f=>{f.visible=camMode===0&&nav.mode!=='landed';f.scale.set(.8+.4*thrustVis,.8+.4*thrustVis,.25+1.5*thrustVis);});
+ flames.forEach(f=>{f.visible=camMode===0&&nav.mode!=='landed'&&nav.mode!=='crashed';f.scale.set(.8+.4*thrustVis,.8+.4*thrustVis,.25+1.5*thrustVis);});
  flameM.uniforms.uT.value=.25+thrustVis;engLight.intensity=thrustVis*40;engLight.distance=30*sc;
  navL.forEach((m,i)=>m.visible=Math.sin(elapsed*3+i*3)>-.2);
  if(near.b){const b=near.b,dir=tmp.copy(ship.position).sub(b.pos).normalize();fillL.position.copy(dir).multiplyScalar(100);
@@ -1060,7 +1105,7 @@ function frame(){
  hudT+=dt;
  if(hudT>.1){hudT=0;
   const spd=nav.mode==='landed'?0:vis;
-  $('tel').innerHTML='<b>TELEMETRY</b><br>DATE '+new Date(simMs).toISOString().slice(0,16).replace('T',' ')+'Z ×'+simRate+'<br>VELOCITY '+fmtV(spd)+'<br>THROTTLE<div id="bar"><i style="width:'+(throttle*100).toFixed(0)+'%"></i></div>'+
+  $('tel').innerHTML='<b>TELEMETRY</b><br>DATE '+new Date(simMs).toISOString().slice(0,16).replace('T',' ')+'Z ×'+simRate+'<br>VELOCITY '+fmtV(spd)+' · HULL '+hull.toFixed(0)+'%<br>THROTTLE<div id="bar"><i style="width:'+(throttle*100).toFixed(0)+'%"></i></div>'+
   'NEAREST '+near.b.name.split(' ')[0]+'<br>ALTITUDE '+fmtKm(Math.max(near.alt,0))+(near.b.land&&near.alt<near.b.R*.6?' · TERRAIN':'')+'<br>'+(MOBILE?'':'MAX 10^'+maxExp.toFixed(1)+' u/s · ')+'ASSIST '+(assist?'ON':'OFF')+'<br>RENDER '+qNames[qMode]+' '+renderer.domElement.width+'×'+renderer.domElement.height;
   {const fb=eva.on?eva.b:(((near.b.land&&near.alt<near.b.R*.6)||(near.b.solar&&!near.b.land&&near.alt<near.b.R))?near.b:null),el=$('env');
    if(!fb)el.style.display='none';
@@ -1068,6 +1113,14 @@ function frame(){
     let h=ep.html;
     if(eva.on){const st=Math.max(0,Math.abs(ep.r.T-293)-120)/300;h+='<br><b>SUIT (SIM)</b> INTEGRITY '+eva.integ.toFixed(0)+'% · O₂ '+eva.o2.toFixed(0)+'% · PWR '+eva.pwr.toFixed(0)+'%'+(st>0?'<br><span class="w">⚠ EXTREME TEMPERATURE — suit losing '+st.toFixed(1)+'%/s</span>':'');}
     h+='<small>'+ep.r.note+'</small>';el.innerHTML=h;el.style.display='block';}}
+  {const lp=$('land'),nb=near.b;
+   if(nb.land&&near.alt<nb.R*.12&&!eva.on&&(nav.mode==='manual'||nav.mode==='land'||nav.mode==='landed')){
+    const up=ship.position.clone().sub(nb.pos).normalize(),si=siteInfo(nb,ship.position),tilt=Math.acos(clamp(new V3(0,1,0).applyQuaternion(ship.quaternion).dot(up),-1,1))*57.3;
+    const vr=shipVel.dot(up),vv=vr/M2U,hv=Math.sqrt(Math.max(shipVel.lengthSq()-vr*vr,0))/M2U;
+    const a=assess(Math.max(-vv,0),si,tilt),col=a.sev===0?'#7dffb0':a.sev===1?'#ffd36a':'#ff6a4a',verdict=nav.mode==='landed'?'LANDED':a.sev===0?'SAFE TO LAND':a.sev===1?'HARD LANDING LIKELY':'CRASH RISK';
+    lp.innerHTML='<b>LANDING · '+nb.name+'</b><br>ALTITUDE '+(Math.max(near.alt-clear,0)/M2U).toFixed(0)+' m<br>V-SPEED '+vv.toFixed(1)+' m/s · H-SPEED '+hv.toFixed(1)+' m/s<br>SURFACE '+si.surf+' · SLOPE '+si.slope.toFixed(0)+'°<br>TILT '+tilt.toFixed(0)+'° · HULL '+hull.toFixed(0)+'%<br><b class="v" style="color:'+col+'">'+verdict+(a.r.length&&nav.mode!=='landed'?' — '+a.r.join(', '):'')+'</b>';
+    lp.style.display='block';}
+   else lp.style.display='none';}
   BRIGHT.forEach(s=>{const p=tmp.copy(s.d).multiplyScalar(1000).add(camera.position).project(camera);
    if(skyLabels&&p.z<1&&p.z>-1&&Math.abs(p.x)<1&&Math.abs(p.y)<1){s.el.style.display='block';s.el.style.left=((p.x*.5+.5)*innerWidth)+'px';s.el.style.top=((-p.y*.5+.5)*innerHeight)+'px';s.el.textContent=s.n;}else s.el.style.display='none';});
   bodies.forEach((b,i)=>{const p=tmp.copy(b.pos).project(camera),l=labels[i];
