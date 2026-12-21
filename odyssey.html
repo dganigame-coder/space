@@ -42,7 +42,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 </head><body>
 <canvas id="c"></canvas>
 <div id="ret"></div>
-<div class="p" id="tl"><b>ODYSSEY 3</b><br><span id="mode">AUTOPILOT</span><br><span id="src"></span></div>
+<div class="p" id="tl"><b>ODYSSEY 3</b> <span id="ver" style="font-size:10px;color:#7fa8d0"></span><br><span id="mode">AUTOPILOT</span><br><span id="src"></span></div>
 <div class="p" id="tel"></div>
 <div class="p" id="tg"></div>
 <div class="p" id="env"></div>
@@ -62,7 +62,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   <b data-a="land">LAND</b><b data-a="eva">EVA</b><b data-a="cam">CAM</b><b data-a="qual">QUAL</b>
  </div>
 </div>
-<div id="start"><h1>ODYSSEY 3</h1>
+<div id="start"><h1>ODYSSEY 3</h1><div id="verBig" style="font-size:12px;letter-spacing:.2em;color:#7fa8d0"></div>
 <p>Real sky and real time: the actual star catalog and constellations, the Sun, Moon and all eight planets at their positions for your clock, NASA imagery on Earth, the Moon and Mars, landable rocky worlds with live pressure and temperature, a walking astronaut, NASA Exoplanet Archive planets, a lensing black hole and a hypothetical white hole. Desktop and phone.</p>
 <p id="status">Contacting NASA services…</p>
 <button id="go" disabled>LAUNCH</button>
@@ -80,6 +80,15 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const V3=THREE.Vector3,Q=THREE.Quaternion,M4=THREE.Matrix4,clamp=THREE.MathUtils.clamp;
 const UNIT_KM=63.71,C_KMS=299792,AMP=0.012;
 const $=id=>document.getElementById(id);
+const VERSION='3.0.3';
+const CHANGELOG=[
+ ['3.0.3','Version number shown in the page; exoplanet relays changed (corsproxy.io removed); EXO_LIVE / EXO_PROXY options'],
+ ['3.0.2','CORS relay attempts for the NASA Exoplanet Archive'],
+ ['3.0.1','Fixed crash "Cannot access su before initialization" in makePlanet'],
+ ['3.0.0','Real star catalog + constellations, real planet/Moon/Sun positions, NASA Moon/Mars/Earth imagery, all rocky worlds landable, home landing, time control']];
+document.title+=' · v'+VERSION;
+console.info('%cODYSSEY v'+VERSION,'color:#6fb4ff;font-weight:bold');console.table(CHANGELOG.map(c=>({version:c[0],change:c[1]})));
+$('ver').textContent='v'+VERSION;$('verBig').textContent='VERSION '+VERSION;
 const MOBILE=matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
 document.body.classList.toggle('mobile',MOBILE);
 const OCT=MOBILE?4:6;
